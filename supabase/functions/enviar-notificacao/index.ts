@@ -70,6 +70,13 @@ function normalizarTags(raw: unknown): string[] {
   return saida;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function normalizarPrioridade(raw: unknown): number {
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return Math.min(5, Math.max(1, Math.round(raw)));
@@ -133,9 +140,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const obj = body as Record<string, unknown>;
-  if ("topic" in obj) {
+  if ("topic" in obj || "chat_id" in obj || "bot_token" in obj || "token" in obj) {
     return jsonResponse(
-      { ok: false, error: "Campo 'topic' não é aceito pelo cliente." },
+      { ok: false, error: "Parâmetro de destino não é aceito pelo cliente." },
       400,
       corsHeaders,
     );
@@ -163,13 +170,13 @@ Deno.serve(async (req: Request) => {
   const ip = extrairIp(req);
   const minutoAtual = new Date().toISOString().slice(0, 16);
   const { data: rl, error: rlErr } = await supabaseAdmin.rpc("consumir_cota_ia", {
-    p_chave_janela: `ntfy:${ip}:${minutoAtual}`,
+    p_chave_janela: `notif:${ip}:${minutoAtual}`,
     p_limite: RATE_LIMIT_POR_MINUTO,
     p_ttl_segundos: 90,
   });
 
   if (rlErr) {
-    console.error("Erro rate limit ntfy:", rlErr.message);
+    console.error("Erro rate limit notificacao:", rlErr.message);
     return jsonResponse({ ok: false, error: "Erro ao validar limite de notificações." }, 500, corsHeaders);
   }
 
@@ -181,7 +188,70 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // Resolve o tópico somente no servidor (nunca no frontend)
+  // Canal principal: Telegram Bot API (segredos somente no servidor, sem limite por IP compartilhado)
+  const telegramToken = (Deno.env.get("TELEGRAM_BOT_TOKEN") || "").trim();
+  const telegramChatId = (Deno.env.get("TELEGRAM_CHAT_ID") || "").trim();
+
+  if ((telegramToken && !telegramChatId) || (!telegramToken && telegramChatId)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Configuração do Telegram incompleta: defina TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nos segredos do Supabase.",
+      },
+      500,
+      corsHeaders,
+    );
+  }
+
+  if (telegramToken && telegramChatId) {
+    const tituloEsc = title ? `<b>${escapeHtml(title)}</b>` : "";
+    const msgEsc = message ? escapeHtml(message) : "";
+    const textoFinal = (tituloEsc && msgEsc && title !== message
+      ? `${tituloEsc}\n\n${msgEsc}`
+      : (tituloEsc || msgEsc)).slice(0, 4000);
+
+    try {
+      const resp = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+        },
+        signal: AbortSignal.timeout(8_000),
+        body: JSON.stringify({
+          chat_id: telegramChatId,
+          text: textoFinal,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      });
+
+      const tgData = await resp.json().catch(() => null);
+      if (!resp.ok || !tgData?.ok) {
+        const desc = String(tgData?.description || "");
+        console.error("Erro Telegram Bot API:", resp.status, desc.slice(0, 200));
+
+        let errMsg = `Falha ao enviar para o Telegram (HTTP ${resp.status}).`;
+        if (resp.status === 401) {
+          errMsg = "Token do bot Telegram (TELEGRAM_BOT_TOKEN) inválido.";
+        } else if (resp.status === 400 && /chat not found|bot was blocked/i.test(desc)) {
+          errMsg = "Chat do Telegram não encontrado. Abra seu bot no Telegram, clique em Começar (/start) e confira o TELEGRAM_CHAT_ID.";
+        }
+
+        return jsonResponse({ ok: false, error: errMsg }, 502, corsHeaders);
+      }
+
+      return jsonResponse({ ok: true, canal: "telegram" }, 200, corsHeaders);
+    } catch {
+      console.error("Erro de rede ao conectar à API do Telegram.");
+      return jsonResponse(
+        { ok: false, error: "Não foi possível conectar à API do Telegram." },
+        502,
+        corsHeaders,
+      );
+    }
+  }
+
+  // Fallback legado opcional: ntfy (somente se Telegram não estiver configurado)
   let topic = (Deno.env.get("NTFY_TOPIC") || "").trim();
   if (!topic) {
     const { data: cfgRow } = await supabaseAdmin
@@ -197,11 +267,19 @@ Deno.serve(async (req: Request) => {
 
   if (!topic) {
     return jsonResponse(
-      { ok: false, error: "Segredo NTFY_TOPIC não configurado no Supabase." },
+      {
+        ok: false,
+        error: "Nenhum canal configurado. Defina TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nos segredos do Supabase.",
+      },
       500,
       corsHeaders,
     );
   }
+
+  const ntfyServerUrl = (Deno.env.get("NTFY_SERVER_URL") || "https://ntfy.sh")
+    .trim()
+    .replace(/\/+$/, "");
+  const ntfyToken = (Deno.env.get("NTFY_TOKEN") || "").trim();
 
   try {
     const ntfyPayload: Record<string, unknown> = {
@@ -214,30 +292,35 @@ Deno.serve(async (req: Request) => {
       ntfyPayload.tags = tags;
     }
 
-    const resp = await fetch("https://ntfy.sh", {
+    const ntfyHeaders: Record<string, string> = {
+      "Content-Type": "application/json; charset=utf-8",
+    };
+    if (ntfyToken) {
+      ntfyHeaders["Authorization"] = `Bearer ${ntfyToken}`;
+    }
+
+    const resp = await fetch(ntfyServerUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-      },
+      headers: ntfyHeaders,
       signal: AbortSignal.timeout(8_000),
       body: JSON.stringify(ntfyPayload),
     });
 
     if (!resp.ok) {
       const detalhe = await resp.text().catch(() => "");
-      console.error("Erro ntfy.sh:", resp.status, detalhe.slice(0, 300));
+      console.error("Erro ntfy:", resp.status, detalhe.slice(0, 300));
       return jsonResponse(
-        { ok: false, error: `Falha ao enviar para ntfy.sh (HTTP ${resp.status}).` },
+        { ok: false, error: `Falha ao enviar para ntfy (HTTP ${resp.status}).` },
         502,
         corsHeaders,
       );
     }
 
-    return jsonResponse({ ok: true }, 200, corsHeaders);
-  } catch (err) {
-    console.error("Erro de rede ntfy.sh:", err);
+    return jsonResponse({ ok: true, canal: "ntfy" }, 200, corsHeaders);
+  } catch {
+    console.error("Erro de rede ao conectar ao serviço ntfy.");
     return jsonResponse(
-      { ok: false, error: "Não foi possível conectar ao serviço ntfy.sh." },
+      { ok: false, error: "Não foi possível conectar ao serviço ntfy." },
       502,
       corsHeaders,
     );

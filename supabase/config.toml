@@ -6,6 +6,6 @@ verify_jwt = false
 
 [functions.enviar-notificacao]
 # Chamada pelo portal web (incluindo tentativas de login falhas e alerta anti-DevTools).
-# Protegida por CORS restrito (ALLOWED_ORIGIN), tópico mantido em segredo no servidor (NTFY_TOPIC) e rate limit por IP.
+# Protegida por CORS restrito (ALLOWED_ORIGIN), credenciais mantidas em segredo no servidor (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID) e rate limit por IP.
 verify_jwt = false
 
