@@ -449,19 +449,27 @@
       } catch (e) {}
     }
 
-    // 1. Envio Direto via NTFY Push (Celular / Desktop em 0.1s)
-    const topic = (cachedPortalStatus && cachedPortalStatus.ntfy_topic) || atob('c3ViaW5vdmEtbHVjYXMtNzE4NA==');
-    try {
-      fetch(`https://ntfy.sh/${topic}`, {
-        method: 'POST',
-        headers: {
-          'Title': title || 'SUBINOVA',
-          'Priority': priority || 'high',
-          'Tags': tags || 'bell'
-        },
-        body: message
-      }).catch(() => {});
-    } catch (e) {}
+    // 1. Envio via Edge Function do Supabase (evita bloqueio do ntfy.sh no navegador e suporta emojis/UTF-8)
+    const cfg = KeyStore.getCloudConfig();
+    if (cfg && cfg.url && cfg.key) {
+      try {
+        fetch(`${cfg.url}/functions/v1/enviar-notificacao`, {
+          method: 'POST',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`
+          },
+          body: JSON.stringify({
+            title: title || 'SUBINOVA',
+            message: message || '',
+            tags: tags || 'bell',
+            priority: priority || 'high'
+          })
+        }).catch(() => {});
+      } catch (e) {}
+    }
 
     // 2. Envio Secundário via WhatsApp CallMeBot (se configurado)
     if (cachedPortalStatus && cachedPortalStatus.whatsapp_ativo && cachedPortalStatus.whatsapp_phone && cachedPortalStatus.whatsapp_apikey) {

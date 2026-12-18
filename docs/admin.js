@@ -1270,18 +1270,32 @@
   const btnTestNtfy = document.getElementById('btn-test-ntfy');
   if (btnTestNtfy) {
     btnTestNtfy.addEventListener('click', async () => {
+      const cfg = Storage.getCloudConfig();
+      if (!cfg || !cfg.url || !cfg.key) {
+        alert('Nuvem Supabase não configurada neste navegador.');
+        return;
+      }
       try {
         btnTestNtfy.disabled = true;
         btnTestNtfy.textContent = 'Enviando...';
-        await fetch('https://ntfy.sh/' + atob('c3ViaW5vdmEtbHVjYXMtNzE4NA=='), {
+        const res = await fetch(`${cfg.url}/functions/v1/enviar-notificacao`, {
           method: 'POST',
           headers: {
-            'Title': '🚨 SUBINOVA · TESTE DE ALERTA',
-            'Priority': 'high',
-            'Tags': 'bell,white_check_mark'
+            'Content-Type': 'application/json',
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`
           },
-          body: 'Notificação de teste executada com sucesso a partir do Painel ADM!'
+          body: JSON.stringify({
+            title: '🚨 SUBINOVA · TESTE DE ALERTA',
+            message: 'Notificação de teste executada com sucesso a partir do Painel ADM!',
+            tags: 'bell,white_check_mark',
+            priority: 'high'
+          })
         });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Erro HTTP ${res.status} ao enviar notificação.`);
+        }
         btnTestNtfy.textContent = '✅ Notificação Enviada!';
         setTimeout(() => {
           btnTestNtfy.disabled = false;
