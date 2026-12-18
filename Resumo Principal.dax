@@ -161,26 +161,8 @@ VAR Secoes =
                 VAR vApv    = [Valor Total Aprovado (com Contrapartida)]
                 VAR rRaw    = [Resumo]
                 VAR vResumo = IF ( ISBLANK ( rRaw ) || rRaw = "", "Não informado", IF ( rRaw = "NÃO SE APLICA", "Não se aplica", IF ( LEN ( rRaw ) > 100, LEFT ( rRaw, 97 ) & "...", rRaw ) ) )
-                VAR rFullRaw = IF ( ISBLANK ( rRaw ) || rRaw = "" || rRaw = "NÃO SE APLICA", "", LEFT ( rRaw, 1000 ) )
-                VAR vResumoFull =
-                    SUBSTITUTE (
-                        SUBSTITUTE (
-                            SUBSTITUTE (
-                                SUBSTITUTE (
-                                    SUBSTITUTE (
-                                        SUBSTITUTE ( rFullRaw, UNICHAR ( 13 ), " " ),
-                                        UNICHAR ( 10 ), " "
-                                    ),
-                                    "'", " "
-                                ),
-                                """", " "
-                            ),
-                            "<", " "
-                        ),
-                        ">", " "
-                    )
                 RETURN
-                    "<li class='card' data-dir='" & vDir & "' data-proj='" & vNome & "' data-conc='" & FORMAT ( vConc, "0.00", "en-US" ) & "' data-apv='" & FORMAT ( vApv, "0.00", "en-US" ) & "' data-resumo-full='" & vResumoFull & "'>" &
+                    "<li class='card' data-dir='" & vDir & "' data-proj='" & vNome & "' data-conc='" & FORMAT ( vConc, "0.00", "en-US" ) & "' data-apv='" & FORMAT ( vApv, "0.00", "en-US" ) & "'>" &
                         "<div class='card-h'><span class='card-t' data-k='tit'>" & vTit & "</span>" & BtnCopiar & "</div>" &
                         "<div class='grid'>" &
                             "<div class='f'><b>Município</b><span data-k='mun'>" & vMun & "</span></div>" &
@@ -718,7 +700,6 @@ secs.forEach(function(s,idx){s._secIdx=idx;});
 cards.forEach(function(li,idx){
   var eMun=li.querySelector('[data-k=mun]'),eTit=li.querySelector('[data-k=tit]'),eVal=li.querySelector('[data-k=valor]');
   var eArea=li.querySelector('[data-k=area]'),eRes=li.querySelector('[data-k=resumo]');
-  var resFull=li.getAttribute('data-resumo-full')||(eRes?eRes.textContent:'');
   li._mun=eMun?norm(eMun.textContent):'';
   li._munRaw=eMun?eMun.textContent.trim():'';
   if(li._mun&&!munLabelMap[li._mun])munLabelMap[li._mun]=li._munRaw;
@@ -729,8 +710,8 @@ cards.forEach(function(li,idx){
   li._proj=li.getAttribute('data-proj')||'';
   li._projNorm=normClean(li._proj);
   li._area=eArea?normClean(eArea.textContent):'';
-  li._res=normClean(resFull);
-  li._t=normClean(li.textContent+' '+resFull);
+  li._res=eRes?normClean(eRes.textContent):'';
+  li._t=normClean(li.textContent);
   var rawConc=li.getAttribute('data-conc');
   if(rawConc!==null){li._vc=parseFloat(rawConc)||0;}
   else if(eVal){var mv=(eVal.textContent||'').replace(/[^0-9,-]/g,'').replace(',','.');li._vc=parseFloat(mv)||0;}
