@@ -586,3 +586,81 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
 END;
 $$;
+
+-- 7. Busca Inteligente por Sinônimos (Cache, Rate Limit e RLS Blindado)
+CREATE TABLE IF NOT EXISTS public.cache_sinonimos_busca (
+    consulta_normalizada TEXT PRIMARY KEY,
+    consulta_original TEXT NOT NULL,
+    tema TEXT NOT NULL DEFAULT '',
+    sinonimos JSONB NOT NULL DEFAULT '[]'::jsonb,
+    excluir JSONB NOT NULL DEFAULT '[]'::jsonb,
+    modelo TEXT NOT NULL,
+    hits INTEGER NOT NULL DEFAULT 1,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ultimo_uso TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expira_em TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days')
+);
+
+CREATE INDEX IF NOT EXISTS idx_cache_sinonimos_expira
+    ON public.cache_sinonimos_busca (expira_em);
+
+CREATE TABLE IF NOT EXISTS public.rate_limit_ia (
+    chave_janela TEXT PRIMARY KEY,
+    contagem INTEGER NOT NULL DEFAULT 1,
+    expira_em TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limit_ia_expira
+    ON public.rate_limit_ia (expira_em);
+
+ALTER TABLE public.cache_sinonimos_busca ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rate_limit_ia ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Bloqueio direto cache_sinonimos_busca" ON public.cache_sinonimos_busca;
+DROP POLICY IF EXISTS "Bloqueio direto rate_limit_ia" ON public.rate_limit_ia;
+
+CREATE POLICY "Bloqueio direto cache_sinonimos_busca"
+    ON public.cache_sinonimos_busca
+    FOR ALL
+    USING (false)
+    WITH CHECK (false);
+
+CREATE POLICY "Bloqueio direto rate_limit_ia"
+    ON public.rate_limit_ia
+    FOR ALL
+    USING (false)
+    WITH CHECK (false);
+
+CREATE OR REPLACE FUNCTION public.consumir_cota_ia(
+    p_chave_janela TEXT,
+    p_limite INTEGER,
+    p_ttl_segundos INTEGER
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_contagem INTEGER;
+BEGIN
+    DELETE FROM public.rate_limit_ia
+    WHERE expira_em < NOW();
+
+    INSERT INTO public.rate_limit_ia (chave_janela, contagem, expira_em)
+    VALUES (p_chave_janela, 1, NOW() + make_interval(secs => p_ttl_segundos))
+    ON CONFLICT (chave_janela) DO UPDATE
+    SET contagem = public.rate_limit_ia.contagem + 1
+    WHERE public.rate_limit_ia.contagem < p_limite
+    RETURNING contagem INTO v_contagem;
+
+    IF v_contagem IS NULL THEN
+        RETURN jsonb_build_object('permitido', false, 'contagem', p_limite);
+    END IF;
+
+    RETURN jsonb_build_object('permitido', true, 'contagem', v_contagem);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consumir_cota_ia(TEXT, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consumir_cota_ia(TEXT, INTEGER, INTEGER) TO service_role;

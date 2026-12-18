@@ -1,0 +1,5 @@
+[functions.expandir-busca]
+# No piloto atual (AUTH_MODE = "chave_piloto"), a autenticação é validada dentro da própria função
+# contra public.chaves_acesso + public.ips_bloqueados.
+# Ao migrar para Supabase Auth (AUTH_MODE = "supabase_auth"), troque para verify_jwt = true.
+verify_jwt = false

@@ -161,8 +161,26 @@ VAR Secoes =
                 VAR vApv    = [Valor Total Aprovado (com Contrapartida)]
                 VAR rRaw    = [Resumo]
                 VAR vResumo = IF ( ISBLANK ( rRaw ) || rRaw = "", "Não informado", IF ( rRaw = "NÃO SE APLICA", "Não se aplica", IF ( LEN ( rRaw ) > 100, LEFT ( rRaw, 97 ) & "...", rRaw ) ) )
+                VAR rFullRaw = IF ( ISBLANK ( rRaw ) || rRaw = "" || rRaw = "NÃO SE APLICA", "", LEFT ( rRaw, 1000 ) )
+                VAR vResumoFull =
+                    SUBSTITUTE (
+                        SUBSTITUTE (
+                            SUBSTITUTE (
+                                SUBSTITUTE (
+                                    SUBSTITUTE (
+                                        SUBSTITUTE ( rFullRaw, UNICHAR ( 13 ), " " ),
+                                        UNICHAR ( 10 ), " "
+                                    ),
+                                    "'", " "
+                                ),
+                                """", " "
+                            ),
+                            "<", " "
+                        ),
+                        ">", " "
+                    )
                 RETURN
-                    "<li class='card' data-dir='" & vDir & "' data-proj='" & vNome & "' data-conc='" & FORMAT ( vConc, "0.00", "en-US" ) & "' data-apv='" & FORMAT ( vApv, "0.00", "en-US" ) & "'>" &
+                    "<li class='card' data-dir='" & vDir & "' data-proj='" & vNome & "' data-conc='" & FORMAT ( vConc, "0.00", "en-US" ) & "' data-apv='" & FORMAT ( vApv, "0.00", "en-US" ) & "' data-resumo-full='" & vResumoFull & "'>" &
                         "<div class='card-h'><span class='card-t' data-k='tit'>" & vTit & "</span>" & BtnCopiar & "</div>" &
                         "<div class='grid'>" &
                             "<div class='f'><b>Município</b><span data-k='mun'>" & vMun & "</span></div>" &
@@ -317,8 +335,9 @@ VAR CSS = "
 #rp .btn.graf:hover{background:#e0f2fe;border-color:#7dd3fc}
 #rp .btn.graf.on{background:#0284c7;color:#fff;border-color:#0284c7}
 
-#rp .subbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;margin:0 0 8px;font-size:11px;background:#fff;border:1.5px solid #bae6fd;border-radius:8px;box-shadow:0 2px 6px rgba(2,132,199,.08)}
-#rp .busca-wrap{position:relative;flex:1;max-width:520px}
+#rp .subbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;margin:0 0 8px;font-size:11px;background:#fff;border:1.5px solid #bae6fd;border-radius:8px;box-shadow:0 2px 6px rgba(2,132,199,.08);flex-wrap:wrap}
+#rp .busca-row{display:flex;align-items:center;gap:6px;flex:1 1 360px;max-width:660px;min-width:240px}
+#rp .busca-wrap{position:relative;flex:1;min-width:0}
 #rp .busca-i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#0284c7;pointer-events:none}
 #rp .q{width:100%;padding:7px 28px 7px 32px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:500;outline:none;background:#f8fafc;color:var(--ink);font-family:inherit;transition:all .15s}
 #rp .q::placeholder{color:#64748b;font-weight:400}
@@ -327,6 +346,33 @@ VAR CSS = "
 #rp .q-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:#e2e8f0;cursor:pointer;color:#475569;font-size:11px;font-weight:700;width:18px;height:18px;border-radius:50%;line-height:1;display:none;align-items:center;justify-content:center;padding:0;transition:all .12s}
 #rp .q-x:hover{background:#cbd5e1;color:#0f172a}
 #rp.filtrando-txt .q-x{display:inline-flex}
+#rp .ia-btn{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:6px;border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;transition:all .14s;flex-shrink:0}
+#rp .ia-btn:hover{background:#e0f2fe;border-color:#0284c7}
+#rp .ia-btn.on{background:#0284c7;color:#fff;border-color:#0284c7;box-shadow:0 2px 6px rgba(2,132,199,.25)}
+#rp .ia-btn.loading{opacity:.65;cursor:wait}
+#rp .ia-bar{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin:-2px 0 8px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;font-size:11px}
+#rp .ia-bar.on{display:flex}
+#rp .ia-meta{font-weight:700;color:#0369a1;display:inline-flex;align-items:center;gap:5px}
+#rp .ia-orig{display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;background:#fff;border:1px solid #7dd3fc;color:#0284c7;font-size:9.5px;font-weight:700}
+#rp .ia-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;font-size:10.5px;font-weight:600}
+#rp .ia-chip.exc{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+#rp .ia-chip button{background:none;border:none;color:inherit;font-weight:700;cursor:pointer;padding:0 2px;font-size:12px;line-height:1;font-family:inherit}
+#rp .ia-chip button:hover{opacity:.7}
+#rp .ia-add{padding:3px 8px;border:1px solid #94a3b8;border-radius:999px;font-size:10.5px;width:142px;outline:none;background:#fff;color:var(--ink);font-family:inherit}
+#rp .ia-add:focus{border-color:#0284c7}
+#rp .ia-act{padding:3px 8px;border-radius:5px;border:1px solid #0284c7;background:#fff;color:#0284c7;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+#rp .ia-act:hover{background:#0284c7;color:#fff}
+#rp .ia-act:disabled{opacity:.6;cursor:wait}
+#rp .ia-clr{margin-left:auto;background:none;border:none;color:#475569;font-size:10.5px;font-weight:600;cursor:pointer;text-decoration:underline;font-family:inherit}
+#rp .ia-clr:hover{color:#dc2626}
+#rp .ia-err{color:#b91c1c;font-weight:600;font-size:10.5px}
+#rp .ia-auth{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;margin:-2px 0 8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11px;color:#92400e}
+#rp .ia-auth.on{display:flex}
+#rp .ia-auth-lbl{font-weight:700}
+#rp .ia-auth-in{padding:4px 8px;border:1px solid #f59e0b;border-radius:5px;font-size:11px;width:190px;outline:none;background:#fff;color:var(--ink);font-family:inherit}
+#rp .ia-auth-ok{padding:4px 10px;border-radius:5px;border:none;background:#0284c7;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit}
+#rp .ia-auth-cancel{padding:4px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:10.5px;font-weight:600;cursor:pointer;font-family:inherit}
+#rp .card-rel{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 7px;border-radius:999px;background:#ecfeff;border:1px solid #a5f3fc;color:#0e7490;font-size:9.5px;font-weight:700;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rp .filter-tags{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 #rp .ftags{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 #rp .ftag{display:none;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:5px;padding:3px 8px;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .12s}
@@ -459,6 +505,48 @@ var root=document.getElementById('rp');if(!root)return;
 function q(s,e){return (e||root).querySelector(s);}
 function qa(s,e){return Array.prototype.slice.call((e||root).querySelectorAll(s));}
 function norm(s){return (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+function normClean(s){return norm(s).replace(/\s+/g,' ');}
+function sha256Sync(ascii){
+  function rightRotate(v,a){return (v>>>a)|(v<<(32-a));}
+  var maxWord=Math.pow(2,32),i,j,res='',words=[];
+  var hash=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var k=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var comp=[],str=String(ascii||'');
+  for(i=0;i<str.length;i++){
+    var code=str.charCodeAt(i);
+    if(code<128)comp.push(code);
+    else if(code<2048)comp.push((code>>6)|192,(code&63)|128);
+    else if(code<0xd800||code>=0xe000)comp.push((code>>12)|224,((code>>6)&63)|128,(code&63)|128);
+    else{i++;code=0x10000+(((code&0x3ff)<<10)|(str.charCodeAt(i)&0x3ff));comp.push((code>>18)|240,((code>>12)&63)|128,((code>>6)&63)|128,(code&63)|128);}
+  }
+  var bitLen=comp.length*8;
+  comp.push(0x80);
+  while((comp.length%64)!==56)comp.push(0);
+  for(i=0;i<comp.length;i+=4)words.push((comp[i]<<24)|(comp[i+1]<<16)|(comp[i+2]<<8)|comp[i+3]);
+  words.push(Math.floor(bitLen/maxWord));
+  words.push(bitLen>>>0);
+  var w=new Array(64);
+  for(i=0;i<words.length;i+=16){
+    var a=hash[0],b=hash[1],c=hash[2],d=hash[3],e=hash[4],f=hash[5],g=hash[6],h=hash[7];
+    for(j=0;j<64;j++){
+      if(j<16)w[j]=words[i+j];
+      else{
+        var g0=rightRotate(w[j-15],7)^rightRotate(w[j-15],18)^(w[j-15]>>>3);
+        var g1=rightRotate(w[j-2],17)^rightRotate(w[j-2],19)^(w[j-2]>>>10);
+        w[j]=(w[j-16]+g0+w[j-7]+g1)>>>0;
+      }
+      var ch=(e&f)^(~e&g),maj=(a&b)^(a&c)^(b&c);
+      var s0=rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22);
+      var s1=rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25);
+      var t1=(h+s1+ch+k[j]+w[j])>>>0,t2=(s0+maj)>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    hash[0]=(hash[0]+a)>>>0;hash[1]=(hash[1]+b)>>>0;hash[2]=(hash[2]+c)>>>0;hash[3]=(hash[3]+d)>>>0;
+    hash[4]=(hash[4]+e)>>>0;hash[5]=(hash[5]+f)>>>0;hash[6]=(hash[6]+g)>>>0;hash[7]=(hash[7]+h)>>>0;
+  }
+  for(i=0;i<8;i++)for(j=3;j>=0;j--){var bv=(hash[i]>>(j*8))&255;res+=(bv<16?'0':'')+bv.toString(16);}
+  return res;
+}
 function fmtBRL(v){return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function scroller(){
   var p=root.parentElement;
@@ -501,9 +589,121 @@ function dirOk(d){return qtdDirs()===0||Boolean(dirsAtivas[d]);}
 function dirAtivaSingle(){var k=Object.keys(dirsAtivas);return k.length===1?k[0]:null;}
 
 var inp=q('#rp-q'),cnt=q('#rp-cnt'),semRes=q('#rp-empty'),resumoTxt=q('#rp-rtxt'),totBar=q('#rp-tot'),ordSel=q('#rp-ord');
+var iaBar=q('#rp-iabar'),iaBtn=q('#rp-ia-btn'),iaAuth=q('#rp-iaauth'),iaKeyIn=q('#rp-iakey'),iaAuthErr=q('#rp-iaauth-err');
 var kProj=q('#rp-kp'),kProg=q('#rp-kg'),kMun=q('#rp-km'),kVal=q('#rp-kv'),kValLbl=q('#rp-kvl'),kSub=q('#rp-ks'),kApv=q('#rp-kav');
 var gMun=q('#rp-gmun'),gMeso=q('#rp-gmeso'),dirTag=q('#rp-dirtag'),munTag=q('#rp-muntag'),mesoTag=q('#rp-mesotag');
 var muns=qa('.mun'),dirs=qa('.dir'),fsDirs=qa('.fs-dir'),legDirs=qa('.leg-b'),chips=qa('.chip'),secs=qa('.sec'),cards=qa('.card');
+
+var IA_CFG={
+  url:'https://riznpwpyfumjurinrcds.supabase.co',
+  key:'sb_publishable_2XO0tEgq3oq2IbDPeGN74A_ztiMefym',
+  fn:'expandir-busca',
+  pesos:{tit:10,proj:6,area:5,res:3,outros:1}
+};
+
+var DICIONARIO_MG=[
+  {tema:'energia',gatilhos:['energia','energetica','energetico','solar','fotovoltaica','eolica','hidrogenio','eletrica','biogas','biomassa'],sinonimos:['energia','solar','fotovoltaica','eolica','hidrogenio','bateria','rede eletrica','eficiencia energetica','biomassa','biogas','armazenamento','geracao distribuida'],excluir:['bebida energetica']},
+  {tema:'saude',gatilhos:['saude','hospital','hospitalar','medicina','medico','clinica','diagnostico','telemedicina','sus','enfermagem'],sinonimos:['saude','hospital','medico','medicina','clinica','diagnostico','telemedicina','sus','enfermagem','paciente','terapia','prontuario'],excluir:[]},
+  {tema:'agronegocio',gatilhos:['agro','agronegocio','agricultura','pecuaria','rural','safra','lavoura','cafe','leite','irrigacao'],sinonimos:['agro','agronegocio','agricultura','pecuaria','rural','safra','lavoura','solo','irrigacao','cafe','leite','fertilizante'],excluir:[]},
+  {tema:'mineracao',gatilhos:['mineracao','minerio','ferro','litio','barragem','rejeito','geologia','siderurgia','metalurgia','niobio'],sinonimos:['mineracao','minerio','ferro','litio','barragem','rejeito','geologia','lavra','siderurgia','metalurgia','niobio','extrativismo'],excluir:[]},
+  {tema:'inteligencia artificial e dados',gatilhos:['ia','inteligencia artificial','machine learning','dados','big data','ciencia de dados','analytics','algoritmo','preditivo'],sinonimos:['inteligencia artificial','machine learning','aprendizado de maquina','visao computacional','nlp','processamento de linguagem','big data','ciencia de dados','analytics','preditivo','automacao','rede neural'],excluir:[]},
+  {tema:'cidades inteligentes',gatilhos:['cidade inteligente','cidades inteligentes','smart city','urbanismo','urbano','urbana','iluminacao publica','prefeitura','zeladoria'],sinonimos:['cidade inteligente','smart city','urbanismo','iluminacao publica','semaforo','residuos','zeladoria','mobilidade urbana','plano diretor','monitoramento urbano','defesa civil','prefeitura'],excluir:[]},
+  {tema:'sustentabilidade e meio ambiente',gatilhos:['sustentabilidade','sustentavel','meio ambiente','ambiental','esg','descarbonizacao','carbono','reciclagem','ecologia','clima'],sinonimos:['sustentabilidade','meio ambiente','esg','descarbonizacao','carbono','reciclagem','economia circular','emissao','clima','climatica','reflorestamento','ecologia'],excluir:[]},
+  {tema:'biotecnologia',gatilhos:['biotecnologia','biotech','genetica','bioinsumo','bioeconomia','biodiversidade','enzima','microrganismo','vacina'],sinonimos:['biotecnologia','biotech','genetica','biologico','bioinsumo','microrganismo','enzima','fermentacao','cultura celular','bioeconomia','biodiversidade','vacina'],excluir:[]},
+  {tema:'educacao',gatilhos:['educacao','ensino','escola','escolar','universidade','capacitacao','edtech','aprendizagem','docente','qualificacao'],sinonimos:['educacao','ensino','escola','universidade','capacitacao','treinamento','edtech','aprendizagem','docente','estudante','alfabetizacao','qualificacao'],excluir:[]},
+  {tema:'industria 4.0',gatilhos:['industria','industria 4.0','industrial','manufatura','fabrica','iot','internet das coisas','manutencao preditiva','gemeo digital'],sinonimos:['industria 4.0','manufatura','fabrica','iot','internet das coisas','sensor','manutencao preditiva','gemeo digital','clp','producao industrial','chao de fabrica','lean'],excluir:[]},
+  {tema:'mobilidade e logistica',gatilhos:['mobilidade','transporte','logistica','transito','veiculo eletrico','frota','ferrovia','rodovia','drone','cadeia de suprimentos'],sinonimos:['mobilidade','transporte','logistica','transito','veiculo eletrico','frota','ferrovia','rodovia','drone','rastreamento','cadeia de suprimentos','entrega'],excluir:[]},
+  {tema:'agua e saneamento',gatilhos:['agua','aguas','hidrico','hidrica','saneamento','esgoto','efluente','bacia hidrografica','tratamento de agua','reuso'],sinonimos:['agua','aguas','hidrico','saneamento','esgoto','bacia hidrografica','tratamento de agua','efluente','reuso','dessalinizacao','enchente','seca'],excluir:[]},
+  {tema:'startups e empreendedorismo',gatilhos:['startup','startups','empreendedorismo','empreendedor','incubadora','aceleradora','mvp','inovacao aberta','parque tecnologico','seed'],sinonimos:['startup','startups','empreendedorismo','incubadora','aceleradora','mvp','inovacao aberta','venture','spin-off','ecossistema','parque tecnologico','seed'],excluir:[]},
+  {tema:'novos materiais e nanotecnologia',gatilhos:['materiais','novos materiais','nanotecnologia','nano','grafeno','polimero','ceramica','liga metalica','revestimento'],sinonimos:['novos materiais','nanotecnologia','grafeno','polimero','ceramica','composto','liga metalica','revestimento','fibra','biopolimero','cristal','superficie'],excluir:[]},
+  {tema:'seguranca e ciberseguranca',gatilhos:['seguranca','ciberseguranca','vigilancia','policiamento','incendio','biometria','fraude','criptografia','defesa'],sinonimos:['seguranca','ciberseguranca','vigilancia','monitoramento','policiamento','incendio','biometria','deteccao','fraude','criptografia','protecao','emergencia'],excluir:[]},
+  {tema:'turismo e economia criativa',gatilhos:['turismo','turistico','cultura','cultural','patrimonio','gastronomia','artesanato','museu','economia criativa','audiovisual'],sinonimos:['turismo','cultura','patrimonio','gastronomia','artesanato','museu','evento','roteiro','hotelaria','economia criativa','audiovisual','design'],excluir:[]},
+  {tema:'alimentos e foodtech',gatilhos:['alimento','alimentos','alimentacao','foodtech','nutricao','queijo','lacteo','bebida','rastreabilidade','embalagem'],sinonimos:['alimento','alimentos','foodtech','nutricao','embalagem','conservacao','lacteo','queijo','bebida','rastreabilidade','processamento de alimentos','seguranca alimentar'],excluir:[]},
+  {tema:'conectividade e telecom',gatilhos:['conectividade','telecom','telecomunicacoes','5g','fibra optica','internet','banda larga','satelite','antena','rede sem fio'],sinonimos:['conectividade','telecomunicacoes','5g','fibra optica','internet','banda larga','radio','satelite','antena','rede sem fio','cobertura rural','telemetria'],excluir:[]},
+  {tema:'financas e fintech',gatilhos:['fintech','financas','financeiro','credito','microcredito','pagamento','pix','blockchain','tokenizacao','seguro'],sinonimos:['fintech','credito','microcredito','pagamento','pix','blockchain','tokenizacao','seguro','risco','compliance','investimento','inclusao financeira'],excluir:[]},
+  {tema:'construcao civil e infraestrutura',gatilhos:['construcao','construcao civil','infraestrutura','cimento','concreto','habitacao','edificacao','engenharia civil','bim','pavimentacao'],sinonimos:['construcao civil','infraestrutura','cimento','concreto','tijolo','habitacao','edificacao','engenharia civil','bim','arquitetura','asfalto','pavimentacao'],excluir:[]},
+  {tema:'quimica e farmaceutica',gatilhos:['quimica','quimico','farmaceutica','farmaco','medicamento','principio ativo','cosmetico','fitoterapico','catalise'],sinonimos:['quimica','farmaceutica','farmaco','medicamento','principio ativo','reagente','catalise','solvente','cosmetico','fitoterapico','sintese','laboratorio'],excluir:[]},
+  {tema:'robotica e automacao',gatilhos:['robotica','robo','robos','automacao','cnc','impressao 3d','manufatura aditiva','mecatronica','veiculo autonomo'],sinonimos:['robotica','robo','automacao','atuador','cnc','impressao 3d','manufatura aditiva','veiculo autonomo','manipulador','mecatronica','controle','embarcado'],excluir:[]},
+  {tema:'govtech e gestao publica',gatilhos:['govtech','governo digital','gestao publica','servico publico','transparencia','licitacao','tributario','desburocratizacao'],sinonimos:['govtech','governo digital','gestao publica','servico publico','transparencia','licitacao','tributario','cartorio','cidadao','desburocratizacao','fiscalizacao','compliance publico'],excluir:[]},
+  {tema:'esporte e bem-estar',gatilhos:['esporte','esportes','bem-estar','fisioterapia','reabilitacao','ergonomia','saude mental','qualidade de vida','acessibilidade'],sinonimos:['esporte','bem-estar','fisioterapia','reabilitacao','atividade fisica','ergonomia','saude mental','qualidade de vida','nutricao esportiva','desempenho','acessibilidade','inclusao'],excluir:[]}
+];
+
+var STOPWORDS_IA={quero:1,tudo:1,de:1,da:1,do:1,das:1,dos:1,sobre:1,com:1,para:1,em:1,no:1,na:1,nos:1,nas:1,um:1,uma:1,uns:1,umas:1,os:1,as:1,a:1,o:1,e:1,ou:1,por:1,que:1,projetos:1,projeto:1,inovacao:1,tecnologia:1,minas:1,gerais:1,area:1,programa:1,todos:1,todas:1,buscar:1,pesquisar:1,filtrar:1,mostrar:1,mostre:1,me:1,ver:1,tema:1,assunto:1,relacionados:1,relacionado:1};
+
+function escaparRegex(s){return (s||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function criarRegexTermo(termoNorm){
+  var escT=escaparRegex(termoNorm);
+  if(termoNorm.length<=4)return new RegExp('(?:^|[^a-z0-9])'+escT+'(?:$|[^a-z0-9])');
+  return new RegExp('(?:^|[^a-z0-9])'+escT);
+}
+
+function extrairNegacoesLocal(frase){
+  var txt=normClean(frase);
+  var protegido=txt.replace(/\bsem fio\b/g,'sem__fio');
+  var m=protegido.match(/\b(menos|exceto|sem)\b/);
+  if(!m)return {positiva:txt,excluir:[]};
+  var idx=m.index;
+  var posPart=protegido.slice(0,idx).replace(/[,;\s]+$/,'').replace(/sem__fio/g,'sem fio');
+  var negPart=protegido.slice(idx).replace(/sem__fio/g,'sem fio');
+  var partes=negPart.split(/(?:\s*[,;]\s*|\s+e\s+|\b(?:menos|exceto|sem)\b)+/);
+  var exc=[],vistos={};
+  partes.forEach(function(p){
+    var limpo=p.replace(/^(?:de|da|do|das|dos)\s+/,'').trim();
+    if(limpo.length>=2&&!/^(?:menos|exceto|sem)$/.test(limpo)&&!vistos[limpo]){
+      vistos[limpo]=1;
+      exc.push(limpo);
+    }
+  });
+  return {positiva:posPart.trim(),excluir:exc.slice(0,5)};
+}
+
+function buscarNoDicionarioLocal(frase){
+  var parsed=extrairNegacoesLocal(frase);
+  var pos=normClean(parsed.positiva);
+  if(!pos)return null;
+  var tokens=pos.replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(function(w){
+    return w.length>=2&&!STOPWORDS_IA[w];
+  });
+  if(!tokens.length)return null;
+  var fraseLimpa=tokens.join(' ');
+  var melhor=null,melhorPts=0;
+
+  for(var i=0;i<DICIONARIO_MG.length;i++){
+    var ent=DICIONARIO_MG[i],pts=0;
+    for(var g=0;g<ent.gatilhos.length;g++){
+      var gat=ent.gatilhos[g];
+      if(criarRegexTermo(gat).test(fraseLimpa)){
+        pts+=gat.split(' ').length*3+1;
+      }
+    }
+    if(pts>melhorPts){melhorPts=pts;melhor=ent;}
+  }
+  if(!melhor)return null;
+
+  /* Garante que consultas multi-conceito (ex: drones na agricultura) vao para o Claude Haiku */
+  var coberturaTexto=melhor.gatilhos.concat(melhor.sinonimos).join(' | ');
+  var todosCobertos=tokens.every(function(tk){
+    return criarRegexTermo(tk).test(coberturaTexto);
+  });
+  if(!todosCobertos)return null;
+
+  var excSet={},excluir=[];
+  (melhor.excluir||[]).concat(parsed.excluir||[]).forEach(function(t){
+    var nt=normClean(t);
+    if(nt&&!excSet[nt]&&excluir.length<5){excSet[nt]=1;excluir.push(t);}
+  });
+
+  var sinSet={},sinonimos=[];
+  melhor.sinonimos.forEach(function(t){
+    var nt=normClean(t);
+    if(nt&&!excSet[nt]&&!sinSet[nt]&&sinonimos.length<12){sinSet[nt]=1;sinonimos.push(t);}
+  });
+
+  return {tema:melhor.tema,origem:'local',sinonimos:sinonimos,excluir:excluir};
+}
+
+var estadoIA={ativa:false,carregando:false,tema:'',origem:'',sinonimos:[],excluir:[],erro:''};
+var iaChaveHash='',iaConsultaPendente='',ordAntesIA='padrao';
 
 var baseTotal=parseInt(root.getAttribute('data-total'),10)||cards.length;
 var baseProg=parseInt(root.getAttribute('data-progs'),10)||secs.length;
@@ -513,16 +713,24 @@ var baseApvTxt=root.getAttribute('data-aprov')||'R$ 0,00';
 
 var munLabelMap={};
 muns.forEach(function(m){var r=m.getAttribute('data-mun')||'';munLabelMap[norm(r)]=r;});
+secs.forEach(function(s,idx){s._secIdx=idx;});
 
 cards.forEach(function(li,idx){
   var eMun=li.querySelector('[data-k=mun]'),eTit=li.querySelector('[data-k=tit]'),eVal=li.querySelector('[data-k=valor]');
+  var eArea=li.querySelector('[data-k=area]'),eRes=li.querySelector('[data-k=resumo]');
+  var resFull=li.getAttribute('data-resumo-full')||(eRes?eRes.textContent:'');
   li._mun=eMun?norm(eMun.textContent):'';
   li._munRaw=eMun?eMun.textContent.trim():'';
   if(li._mun&&!munLabelMap[li._mun])munLabelMap[li._mun]=li._munRaw;
   var kAlias=ALIAS_MUN[li._mun]||li._mun,infoM=MG_MUNS[kAlias];
   li._mi=(infoM!==undefined)?infoM[2]:-1;
   li._tit=eTit?norm(eTit.textContent):'';
-  li._t=norm(li.textContent);
+  li._titClean=eTit?normClean(eTit.textContent):'';
+  li._proj=li.getAttribute('data-proj')||'';
+  li._projNorm=normClean(li._proj);
+  li._area=eArea?normClean(eArea.textContent):'';
+  li._res=normClean(resFull);
+  li._t=normClean(li.textContent+' '+resFull);
   var rawConc=li.getAttribute('data-conc');
   if(rawConc!==null){li._vc=parseFloat(rawConc)||0;}
   else if(eVal){var mv=(eVal.textContent||'').replace(/[^0-9,-]/g,'').replace(',','.');li._vc=parseFloat(mv)||0;}
@@ -531,7 +739,8 @@ cards.forEach(function(li,idx){
   var rawApv=li.getAttribute('data-apv');
   li._va=(rawApv!==null)?(parseFloat(rawApv)||0):0;
   li._d=li.getAttribute('data-dir')||'';
-  li._proj=li.getAttribute('data-proj')||'';
+  li._iaScore=0;
+  li._iaMatches=[];
   li._i=idx;
 });
 
@@ -623,10 +832,14 @@ function irPara(id){
 
 function ordenar(){
   var modo=ordSel?ordSel.value:'padrao';
+  var pai=secs.length?secs[0].parentElement:null;
+  var ancora=(semRes&&semRes.parentElement===pai)?semRes:((totBar&&totBar.parentElement===pai)?totBar:null);
+
   secs.forEach(function(s){
     var ul=q('.cards',s);if(!ul)return;
     var cs=qa('.card',ul);
     cs.sort(function(a,b){
+      if(modo==='relevancia')return ((b._iaScore||0)-(a._iaScore||0))||(a._i-b._i);
       if(modo==='maior')return (b._v-a._v)||(a._i-b._i);
       if(modo==='menor')return (a._v-b._v)||(a._i-b._i);
       if(modo==='mun')return a._mun.localeCompare(b._mun,'pt-BR')||(b._v-a._v);
@@ -634,8 +847,331 @@ function ordenar(){
       return a._i-b._i;
     });
     cs.forEach(function(c){ul.appendChild(c);});
+    var maxS=0;
+    if(modo==='relevancia'){
+      cs.forEach(function(c){
+        if(!c.classList.contains('oculto')&&(c._iaScore||0)>maxS)maxS=c._iaScore||0;
+      });
+    }
+    s._iaMaxScore=maxS;
     atualizarPaginacaoSec(s,root.classList.contains('tem-filtro'));
   });
+
+  if(pai){
+    var secsOrd=secs.slice().sort(function(a,b){
+      if(modo==='relevancia')return ((b._iaMaxScore||0)-(a._iaMaxScore||0))||(a._secIdx-b._secIdx);
+      return a._secIdx-b._secIdx;
+    });
+    secsOrd.forEach(function(s){
+      if(ancora)pai.insertBefore(s,ancora);
+      else pai.appendChild(s);
+    });
+  }
+}
+
+/* ---------- Motor de Busca Semântica (Pontuação Ponderada + Chips + Haiku) ---------- */
+function calcularPontuacaoIA(){
+  var regsSin=estadoIA.sinonimos.map(function(t){
+    var n=normClean(t);
+    return n?{label:t,regex:criarRegexTermo(n)}:null;
+  }).filter(Boolean);
+  var regsExc=estadoIA.excluir.map(function(t){
+    var n=normClean(t);
+    return n?{label:t,regex:criarRegexTermo(n)}:null;
+  }).filter(Boolean);
+
+  cards.forEach(function(li){
+    li._iaScore=0;
+    li._iaMatches=[];
+    if(!regsSin.length)return;
+    for(var j=0;j<regsExc.length;j++){
+      if(regsExc[j].regex.test(li._t))return;
+    }
+    var pts=0,casados=[];
+    for(var i=0;i<regsSin.length;i++){
+      var item=regsSin[i],p=0;
+      if(item.regex.test(li._titClean))p+=IA_CFG.pesos.tit;
+      if(item.regex.test(li._projNorm))p+=IA_CFG.pesos.proj;
+      if(item.regex.test(li._area))p+=IA_CFG.pesos.area;
+      if(item.regex.test(li._res))p+=IA_CFG.pesos.res;
+      if(p===0&&item.regex.test(li._t))p+=IA_CFG.pesos.outros;
+      if(p>0){pts+=p;casados.push(item.label);}
+    }
+    li._iaScore=pts;
+    li._iaMatches=casados;
+  });
+}
+
+function textoCardOk(li,termos){
+  if(estadoIA.ativa)return (li._iaScore||0)>0;
+  if(!termos||!termos.length)return true;
+  return termos.every(function(t){return li._t.indexOf(t)>-1;});
+}
+
+function atualizarSeloCardIA(li){
+  var badge=li.querySelector('.card-rel');
+  if(!estadoIA.ativa||!(li._iaScore>0)){
+    if(badge&&badge.parentNode)badge.parentNode.removeChild(badge);
+    return;
+  }
+  if(!badge){
+    badge=document.createElement('div');
+    badge.className='card-rel';
+    li.appendChild(badge);
+  }
+  var topTerms=li._iaMatches.slice(0,4).join(', ');
+  var extra=li._iaMatches.length>4?(' +'+(li._iaMatches.length-4)):'';
+  badge.textContent='Relevância: '+li._iaScore+' pts · '+topTerms+extra;
+  badge.title='Termos encontrados: '+li._iaMatches.join(', ');
+}
+
+function abrirAuthIA(msgErro){
+  if(!iaAuth)return;
+  iaAuth.classList.add('on');
+  if(iaAuthErr)iaAuthErr.textContent=msgErro||'';
+  if(iaKeyIn){iaKeyIn.value='';iaKeyIn.focus();}
+}
+
+function fecharAuthIA(){
+  if(iaAuth)iaAuth.classList.remove('on');
+  if(iaAuthErr)iaAuthErr.textContent='';
+  iaConsultaPendente='';
+}
+
+function confirmarAuthIA(){
+  var rawKey=iaKeyIn?(iaKeyIn.value||'').trim():'';
+  if(!rawKey){
+    if(iaAuthErr)iaAuthErr.textContent='Digite a chave de acesso do portal.';
+    if(iaKeyIn)iaKeyIn.focus();
+    return;
+  }
+  iaChaveHash=sha256Sync(rawKey);
+  if(iaKeyIn)iaKeyIn.value='';
+  if(iaAuth)iaAuth.classList.remove('on');
+  if(iaAuthErr)iaAuthErr.textContent='';
+  var pend=iaConsultaPendente;
+  iaConsultaPendente='';
+  if(pend)chamarEdgeFunctionIA(pend);
+}
+
+function renderizarBarraIA(){
+  if(iaBtn){
+    iaBtn.classList.toggle('on',estadoIA.ativa);
+    iaBtn.classList.toggle('loading',estadoIA.carregando);
+    iaBtn.disabled=estadoIA.carregando;
+    var lbl=q('span',iaBtn);
+    if(lbl)lbl.textContent=estadoIA.carregando?'Buscando...':'Busca IA';
+  }
+  if(!iaBar)return;
+  if(!estadoIA.ativa&&!estadoIA.erro){
+    iaBar.classList.remove('on');
+    iaBar.innerHTML='';
+    return;
+  }
+  iaBar.classList.add('on');
+  iaBar.innerHTML='';
+
+  if(estadoIA.ativa){
+    var meta=document.createElement('span');
+    meta.className='ia-meta';
+    meta.textContent='Tema: '+(estadoIA.tema||'Busca semântica');
+    iaBar.appendChild(meta);
+
+    var orig=document.createElement('span');
+    orig.className='ia-orig';
+    orig.textContent=(estadoIA.origem==='cache')?'Cache Supabase':((estadoIA.origem==='ia')?'Claude Haiku':'Dicionário local');
+    iaBar.appendChild(orig);
+
+    estadoIA.sinonimos.forEach(function(termo,idx){
+      var chip=document.createElement('span');
+      chip.className='ia-chip';
+      chip.appendChild(document.createTextNode(termo+' '));
+      var bx=document.createElement('button');
+      bx.type='button';
+      bx.title='Remover sinônimo';
+      bx.textContent='×';
+      bx.addEventListener('click',function(){
+        estadoIA.sinonimos.splice(idx,1);
+        if(!estadoIA.sinonimos.length)desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      });
+      chip.appendChild(bx);
+      iaBar.appendChild(chip);
+    });
+
+    estadoIA.excluir.forEach(function(termo,idx){
+      var chip=document.createElement('span');
+      chip.className='ia-chip exc';
+      chip.appendChild(document.createTextNode('Sem: '+termo+' '));
+      var bx=document.createElement('button');
+      bx.type='button';
+      bx.title='Remover exclusão';
+      bx.textContent='×';
+      bx.addEventListener('click',function(){
+        estadoIA.excluir.splice(idx,1);
+        renderizarBarraIA();
+        filtrar();
+      });
+      chip.appendChild(bx);
+      iaBar.appendChild(chip);
+    });
+
+    var addIn=document.createElement('input');
+    addIn.type='text';
+    addIn.className='ia-add';
+    addIn.placeholder='+ Adicionar termo (Enter)';
+    addIn.maxLength=40;
+    addIn.addEventListener('keydown',function(e){
+      if(e.key!=='Enter')return;
+      e.preventDefault();
+      var novo=normClean(addIn.value);
+      if(novo.length>=2){
+        var existe=estadoIA.sinonimos.some(function(t){return normClean(t)===novo;});
+        if(!existe){
+          estadoIA.sinonimos.push(addIn.value.trim().toLowerCase());
+          estadoIA.erro='';
+          renderizarBarraIA();
+          filtrar();
+        }
+      }
+      addIn.value='';
+    });
+    iaBar.appendChild(addIn);
+
+    if(estadoIA.origem==='local'){
+      var bRef=document.createElement('button');
+      bRef.type='button';
+      bRef.className='ia-act';
+      bRef.setAttribute('data-act','ia-forcar');
+      bRef.disabled=estadoIA.carregando;
+      bRef.textContent=estadoIA.carregando?'Consultando Haiku...':'Refinar com Claude Haiku';
+      iaBar.appendChild(bRef);
+    }
+  }
+
+  if(estadoIA.erro){
+    var errEl=document.createElement('span');
+    errEl.className='ia-err';
+    errEl.textContent=estadoIA.erro;
+    iaBar.appendChild(errEl);
+  }
+
+  var bLimpar=document.createElement('button');
+  bLimpar.type='button';
+  bLimpar.className='ia-clr';
+  bLimpar.setAttribute('data-act','ia-limpar');
+  bLimpar.textContent='Limpar busca IA';
+  iaBar.appendChild(bLimpar);
+}
+
+function desativarIA(silencioso){
+  var estavaAtiva=estadoIA.ativa||Boolean(estadoIA.erro);
+  estadoIA.ativa=false;
+  estadoIA.tema='';
+  estadoIA.origem='';
+  estadoIA.sinonimos=[];
+  estadoIA.excluir=[];
+  estadoIA.erro='';
+  if(estavaAtiva){
+    cards.forEach(function(li){
+      li._iaScore=0;
+      li._iaMatches=[];
+      atualizarSeloCardIA(li);
+    });
+  }
+  if(ordSel&&ordSel.value==='relevancia'){
+    ordSel.value=ordAntesIA||'padrao';
+    ordenar();
+  }
+  renderizarBarraIA();
+  if(!silencioso)filtrar();
+}
+
+function ativarResultadoIA(res){
+  estadoIA.ativa=true;
+  estadoIA.tema=res.tema||'';
+  estadoIA.origem=res.origem||'local';
+  estadoIA.sinonimos=Array.isArray(res.sinonimos)?res.sinonimos.slice():[];
+  estadoIA.excluir=Array.isArray(res.excluir)?res.excluir.slice():[];
+  estadoIA.erro='';
+  if(ordSel&&ordSel.value!=='relevancia'){
+    ordAntesIA=ordSel.value;
+    ordSel.value='relevancia';
+  }
+  fecharAuthIA();
+  renderizarBarraIA();
+  filtrar();
+}
+
+function chamarEdgeFunctionIA(frase){
+  if(estadoIA.carregando)return;
+  if(!iaChaveHash){
+    iaConsultaPendente=frase;
+    abrirAuthIA('');
+    return;
+  }
+  estadoIA.carregando=true;
+  estadoIA.erro='';
+  renderizarBarraIA();
+
+  fetch(IA_CFG.url+'/functions/v1/'+IA_CFG.fn,{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'apikey':IA_CFG.key,
+      'Authorization':'Bearer '+IA_CFG.key,
+      'X-Chave-Hash':iaChaveHash
+    },
+    body:JSON.stringify({consulta:frase})
+  }).then(function(resp){
+    return resp.json().catch(function(){return {};}).then(function(dados){
+      return {status:resp.status,ok:resp.ok,dados:dados};
+    });
+  }).then(function(r){
+    estadoIA.carregando=false;
+    if(r.status===401||r.status===403){
+      iaChaveHash='';
+      iaConsultaPendente=frase;
+      renderizarBarraIA();
+      abrirAuthIA((r.dados&&r.dados.error)||'Chave inválida ou expirada.');
+      return;
+    }
+    if(!r.ok||!r.dados||!r.dados.ok){
+      estadoIA.erro=(r.dados&&r.dados.error)||'Não foi possível expandir a busca agora.';
+      renderizarBarraIA();
+      return;
+    }
+    if(!Array.isArray(r.dados.sinonimos)||!r.dados.sinonimos.length){
+      estadoIA.erro='Nenhum sinônimo identificado para essa frase. Tente reformular.';
+      renderizarBarraIA();
+      return;
+    }
+    ativarResultadoIA(r.dados);
+  }).catch(function(){
+    estadoIA.carregando=false;
+    estadoIA.erro='Chamada externa indisponível ou bloqueada pelo ambiente. Use termos do dicionário local ou adicione termos manualmente.';
+    renderizarBarraIA();
+  });
+}
+
+function executarBuscaInteligente(forcarHaiku){
+  var frase=inp?(inp.value||'').trim():'';
+  if(!frase){desativarIA(false);return;}
+  if(frase.length<2){
+    estadoIA.erro='Digite ao menos 2 caracteres para a busca inteligente.';
+    renderizarBarraIA();
+    return;
+  }
+  if(!forcarHaiku){
+    var local=buscarNoDicionarioLocal(frase);
+    if(local){ativarResultadoIA(local);return;}
+  }
+  if(frase.length>160){
+    estadoIA.erro='Use uma frase mais curta (até 160 caracteres) para consultar a IA.';
+    renderizarBarraIA();
+    return;
+  }
+  chamarEdgeFunctionIA(frase);
 }
 
 /* ---------- Filtro Universal (Diretoria + Município + Mesorregião + Busca) ---------- */
@@ -670,12 +1206,14 @@ function atualizarPaginacaoSec(s,temFiltro){
 
 function filtrar(){
   var termos=inp?norm(inp.value).split(/\s+/).filter(Boolean):[];
-  var temTxt=termos.length>0,temDir=(qtdDirs()>0&&qtdDirs()<4),temFiltro=Boolean(temDir||munAtivo||(mesoAtiva>=0)||temTxt);
+  if(estadoIA.ativa)calcularPontuacaoIA();
+  var temTxt=Boolean(estadoIA.ativa||termos.length>0),temDir=(qtdDirs()>0&&qtdDirs()<4),temFiltro=Boolean(temDir||munAtivo||(mesoAtiva>=0)||temTxt);
   var vis=0,somaVis=0,somaApv=0,munSet={},progVis=0,contagemPorSec={},valorPorSec={};
 
   cards.forEach(function(li){
-    var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&(!temTxt||termos.every(function(t){return li._t.indexOf(t)>-1;}));
+    var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&textoCardOk(li,termos);
     li.classList.toggle('oculto',!ok);
+    atualizarSeloCardIA(li);
     if(ok){vis++;somaVis+=li._vc;somaApv+=li._va;if(li._mun)munSet[li._mun]=1;}
   });
 
@@ -744,6 +1282,7 @@ function filtrar(){
 
   root.classList.toggle('filtrando-txt',temTxt);
   root.classList.toggle('tem-filtro',temFiltro);
+  if(estadoIA.ativa||(ordSel&&ordSel.value!=='padrao'))ordenar();
   if(cnt)cnt.textContent=temFiltro?(vis.toLocaleString('pt-BR')+' / '+cards.length.toLocaleString('pt-BR')):cards.length.toLocaleString('pt-BR');
   if(semRes)semRes.style.display=(temFiltro&&!vis)?'block':'none';
 
@@ -766,8 +1305,21 @@ function filtrar(){
 
 var tm;
 if(inp){
-  inp.addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(filtrar,100);});
-  inp.addEventListener('keydown',function(e){if(e.key==='Escape'){inp.value='';filtrar();}});
+  inp.addEventListener('input',function(){
+    if(estadoIA.ativa||estadoIA.erro)desativarIA(true);
+    clearTimeout(tm);
+    tm=setTimeout(filtrar,100);
+  });
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){e.preventDefault();executarBuscaInteligente(false);}
+    else if(e.key==='Escape'){inp.value='';desativarIA(true);filtrar();}
+  });
+}
+if(iaKeyIn){
+  iaKeyIn.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){e.preventDefault();confirmarAuthIA();}
+    else if(e.key==='Escape'){e.preventDefault();fecharAuthIA();}
+  });
 }
 var munQ=q('#rp-munq');
 if(munQ){
@@ -950,6 +1502,7 @@ function copiarWord(){
   if(munAtivo)filtros.push('Município: '+munLabel);
   if(mesoAtiva>=0&&MG_MESOS[mesoAtiva])filtros.push('Mesorregião: '+MG_MESOS[mesoAtiva].n);
   if(inp&&inp.value.trim())filtros.push('Busca: '+inp.value.trim());
+  if(estadoIA.ativa)filtros.push('Busca Inteligente ('+(estadoIA.tema||'IA')+'): '+estadoIA.sinonimos.join(', ')+(estadoIA.excluir.length?' [Sem: '+estadoIA.excluir.join(', ')+']':''));
 
   var corpoHtml='';
   var blocosPlain=[];
@@ -1100,11 +1653,16 @@ root.addEventListener('click',function(e){
   }
   else if(a==='texto'){var nw=copiarWord();toast(nw>=0?'Relatório formal copiado ('+nw+' projetos). Cole no Word com Ctrl+V':'Não foi possível copiar');}
   else if(a==='excel'){var ne=copiarExcel();toast(ne>=0?ne+' registro(s) copiados para colar no Excel':'Não foi possível copiar');}
-  else if(a==='limpar')filtrar(inp.value='');
+  else if(a==='limpar'){if(inp)inp.value='';desativarIA(true);filtrar();}
   else if(a==='limpar-dir'){dirsAtivas={};filtrar();}
   else if(a==='limpar-mun'){munAtivo='';munLabel='';filtrar();}
   else if(a==='limpar-meso'){mesoAtiva=-1;filtrar();}
-  else if(a==='limpar-tudo'){dirsAtivas={};munAtivo='';munLabel='';mesoAtiva=-1;if(inp)inp.value='';filtrar();}
+  else if(a==='limpar-tudo'){dirsAtivas={};munAtivo='';munLabel='';mesoAtiva=-1;if(inp)inp.value='';desativarIA(true);filtrar();}
+  else if(a==='busca-ia')executarBuscaInteligente(false);
+  else if(a==='ia-forcar')executarBuscaInteligente(true);
+  else if(a==='ia-limpar'){if(inp)inp.value='';desativarIA(false);}
+  else if(a==='ia-auth-ok')confirmarAuthIA();
+  else if(a==='ia-auth-cancel')fecharAuthIA();
   else if(a==='grafico'){
     var gm=q('#rp-gmodal'),bg=q('[data-act=grafico]');
     if(gm){var on=!gm.classList.contains('on');gm.classList.toggle('on',on);if(bg)bg.classList.toggle('on',on);if(on){atualizarGraficoMunicipios();rolarPara(gm,72);}}
@@ -1395,11 +1953,10 @@ function iniciar3D(){
     malhasMeso.forEach(function(m){m.userData.q=0;m.userData.v=0;m.userData.muns=0;m.userData.porDir={DPD:0,DCTT:0,DIPRO:0,DIAE:0};});
 
     var termos=inp?norm(inp.value).split(/\s+/).filter(Boolean):[];
-    var temTxt=termos.length>0;
 
     var aggMun={};
     cards.forEach(function(li){
-      var okBase=dirOk(li._d)&&(!temTxt||termos.every(function(t){return li._t.indexOf(t)>-1;}));
+      var okBase=dirOk(li._d)&&textoCardOk(li,termos);
       if(!okBase)return;
       var k=ALIAS_MUN[li._mun]||li._mun;
       var info=MG_MUNS[k];
@@ -1417,7 +1974,7 @@ function iniciar3D(){
 
     var munsPorMeso={};
     cards.forEach(function(li){
-      var okBase=dirOk(li._d)&&(!temTxt||termos.every(function(t){return li._t.indexOf(t)>-1;}));
+      var okBase=dirOk(li._d)&&textoCardOk(li,termos);
       if(!okBase)return;
       var k=ALIAS_MUN[li._mun]||li._mun,info=MG_MUNS[k];
       if(info){munsPorMeso[info[2]]=munsPorMeso[info[2]]||{};munsPorMeso[info[2]][k]=1;}
@@ -1607,10 +2164,9 @@ function iniciar3D(){
     });
 
     var termos=inp?norm(inp.value).split(/\s+/).filter(Boolean):[];
-    var temTxt=termos.length>0;
 
     cards.forEach(function(li){
-      var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&(!temTxt||termos.every(function(t){return li._t.indexOf(t)>-1;}));
+      var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&textoCardOk(li,termos);
       if(ok){
         totGeralVis++;
         var s=li.closest('.sec');
@@ -2096,6 +2652,7 @@ RETURN
             "<div class='sep'></div>" &
             "<select id='rp-ord' class='ord' title='Ordenar projetos nos cartões'>" &
                 "<option value='padrao'>Ordem padrão</option>" &
+                "<option value='relevancia'>Mais relevantes (IA)</option>" &
                 "<option value='maior'>Maior valor (R$)</option>" &
                 "<option value='menor'>Menor valor (R$)</option>" &
                 "<option value='mun'>Município (A-Z)</option>" &
@@ -2112,10 +2669,13 @@ RETURN
     "</div>" &
 
     "<div class='subbar'>" &
-        "<div class='busca-wrap'>" &
-            "<svg class='busca-i' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>" &
-            "<input id='rp-q' class='q' type='text' autocomplete='off' placeholder='Pesquisar por título, APQ/edital, município, proponente, coordenador...'>" &
-            "<button class='q-x' type='button' data-act='limpar' title='Limpar busca'>✕</button>" &
+        "<div class='busca-row'>" &
+            "<div class='busca-wrap'>" &
+                "<svg class='busca-i' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>" &
+                "<input id='rp-q' class='q' type='text' autocomplete='off' placeholder='Pesquisar por tema, título, APQ, município... (Enter = Busca Inteligente)'>" &
+                "<button class='q-x' type='button' data-act='limpar' title='Limpar busca'>✕</button>" &
+            "</div>" &
+            "<button type='button' id='rp-ia-btn' class='ia-btn' data-act='busca-ia' title='Buscar por significado e sinônimos (Dicionário + Claude Haiku)'><svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><path d='M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z'/></svg><span>Busca IA</span></button>" &
         "</div>" &
         "<div class='filter-tags'>" &
             "<div class='ftags'>" &
@@ -2126,6 +2686,14 @@ RETURN
             "</div>" &
             "<div id='rp-cnt' class='cnt'></div>" &
         "</div>" &
+    "</div>" &
+    "<div id='rp-iabar' class='ia-bar' aria-live='polite'></div>" &
+    "<div id='rp-iaauth' class='ia-auth'>" &
+        "<span class='ia-auth-lbl'>Chave do portal para expandir com Claude Haiku (só na sessão):</span>" &
+        "<input type='password' id='rp-iakey' class='ia-auth-in' placeholder='Digite a chave de acesso...'>" &
+        "<button type='button' class='ia-auth-ok' data-act='ia-auth-ok'>Confirmar</button>" &
+        "<button type='button' class='ia-auth-cancel' data-act='ia-auth-cancel'>Cancelar</button>" &
+        "<span id='rp-iaauth-err' class='ia-err'></span>" &
     "</div>" &
 
     -- ===== Painel Analítico por Município (Abrir Gráfico) =====
