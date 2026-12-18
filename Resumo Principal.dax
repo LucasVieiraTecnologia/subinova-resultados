@@ -73,9 +73,7 @@ VAR qDIAE  = qCdf + qCdfResgate + qHubMg
 VAR QuantidadeTotal = qDPD + qDCTT + qDIPRO + qDIAE
 
 -- ===================== DETALHES (CARTÕES) =====================
--- Chaves data-k lidas pelo Excel/JS: mun, tit, num, area, coord, exec, valor
-
-VAR BtnCopiar = "<button class='cp' type='button' title='Copiar projeto'><svg width='13' height='13' viewBox='0 0 24 24'><use href='#icp'/></svg></button>"
+-- Chaves data-k geradas na hidratação JS (a partir das linhas compactas delimitadas por ¦): mun, meso, ano, tit, num, area, coord, exec, orgao, valor, aprov, resumo
 
 VAR ValorConcedente = [ValorConcedenteTotal]
 VAR ValorAprovado   = FORMAT ( CALCULATE ( SUM ( ProjetosCMunicipios[Valor Total Aprovado (com Contrapartida)] ), ProjetosCMunicipios[ID_Projeto] IN ID_selecionados_AND ), "R$ #,##0.00", "pt-BR" )
@@ -131,6 +129,8 @@ VAR Chips =
         "", [Value1], ASC
     )
 
+VAR Sep = UNICHAR ( 166 )
+
 VAR Secoes =
     CONCATENATEX (
         ProgramasAtivos,
@@ -147,43 +147,31 @@ VAR Secoes =
                     ProjetosCMunicipios[Projeto] = vChave
                         && ProjetosCMunicipios[ID_Projeto] IN ID_selecionados_AND
                 ),
-                VAR vTit    = IF ( ISBLANK ( [Título da proposta] ) || [Título da proposta] = "", "Sem título identificado", [Título da proposta] )
-                VAR vMun    = IF ( ISBLANK ( [Município] ) || [Município] = "", "Não identificado", [Município] )
-                VAR vMeso   = IF ( ISBLANK ( [Mesorregião] ) || [Mesorregião] = "", "Não identificado", [Mesorregião] )
-                VAR vAno    = IF ( ISBLANK ( [Ano] ) || [Ano] = "" || [Ano] = "0", "Não identificado", "" & [Ano] )
-                VAR vAPQ    = IF ( ISBLANK ( [APQ] ) || [APQ] = "", "Não se aplica", [APQ] )
-                VAR vArea   = IF ( ISBLANK ( [Área de Conhecimento] ) || [Área de Conhecimento] = "", "Não identificado", [Área de Conhecimento] )
-                VAR vCoord  = IF ( ISBLANK ( [Coordenador] ) || [Coordenador] = "", "Não identificado", [Coordenador] )
-                VAR vExec   = IF ( ISBLANK ( [Executora] ) || [Executora] = "", "Não identificado", [Executora] )
-                VAR vOrgao  = IF ( ISBLANK ( [Órgão estadual (Nome)] ) || [Órgão estadual (Nome)] = "", "N/A", [Órgão estadual (Nome)] )
-                VAR vOrgaoHtml = IF ( vOrgao <> "N/A", "<div class='f'><b>Órgão Estadual</b><span data-k='orgao'>" & vOrgao & "</span></div>", "" )
+                VAR vTit    = SUBSTITUTE ( IF ( ISBLANK ( [Título da proposta] ), "", [Título da proposta] ), Sep, " " )
+                VAR vMun    = SUBSTITUTE ( IF ( ISBLANK ( [Município] ), "", [Município] ), Sep, " " )
+                VAR vMeso   = SUBSTITUTE ( IF ( ISBLANK ( [Mesorregião] ), "", [Mesorregião] ), Sep, " " )
+                VAR vAno    = IF ( ISBLANK ( [Ano] ) || [Ano] = "" || [Ano] = "0", "", "" & [Ano] )
+                VAR vAPQ    = SUBSTITUTE ( IF ( ISBLANK ( [APQ] ), "", [APQ] ), Sep, " " )
+                VAR vArea   = SUBSTITUTE ( IF ( ISBLANK ( [Área de Conhecimento] ), "", [Área de Conhecimento] ), Sep, " " )
+                VAR vCoord  = SUBSTITUTE ( IF ( ISBLANK ( [Coordenador] ), "", [Coordenador] ), Sep, " " )
+                VAR vExec   = SUBSTITUTE ( IF ( ISBLANK ( [Executora] ), "", [Executora] ), Sep, " " )
+                VAR vOrgao0 = IF ( ISBLANK ( [Órgão estadual (Nome)] ) || [Órgão estadual (Nome)] = "" || [Órgão estadual (Nome)] = "N/A", "", [Órgão estadual (Nome)] )
+                VAR vOrgao  = SUBSTITUTE ( vOrgao0, Sep, " " )
                 VAR vConc   = [Valor Concedente]
                 VAR vApv    = [Valor Total Aprovado (com Contrapartida)]
+                VAR vConcT  = IF ( ISBLANK ( vConc ) || vConc = 0, "", FORMAT ( vConc, "0.##", "en-US" ) )
+                VAR vApvT   = IF ( ISBLANK ( vApv ) || vApv = 0, "", FORMAT ( vApv, "0.##", "en-US" ) )
                 VAR rRaw    = [Resumo]
-                VAR vResumo = IF ( ISBLANK ( rRaw ) || rRaw = "", "Não informado", IF ( rRaw = "NÃO SE APLICA", "Não se aplica", IF ( LEN ( rRaw ) > 100, LEFT ( rRaw, 97 ) & "...", rRaw ) ) )
+                VAR vRes0   = IF ( ISBLANK ( rRaw ) || rRaw = "", "", IF ( rRaw = "NÃO SE APLICA", "Não se aplica", IF ( LEN ( rRaw ) > 100, LEFT ( rRaw, 97 ) & "...", rRaw ) ) )
+                VAR vResumo = SUBSTITUTE ( vRes0, Sep, " " )
+                VAR vLinha  = vTit & Sep & vMun & Sep & vMeso & Sep & vAno & Sep & vAPQ & Sep & vArea & Sep & vCoord & Sep & vExec & Sep & vOrgao & Sep & vConcT & Sep & vApvT & Sep & vResumo
+                VAR vSafe   = SUBSTITUTE ( SUBSTITUTE ( vLinha, "&", "&amp;" ), "<", "&lt;" )
                 RETURN
-                    "<li class='card' data-dir='" & vDir & "' data-proj='" & vNome & "' data-conc='" & FORMAT ( vConc, "0.00", "en-US" ) & "' data-apv='" & FORMAT ( vApv, "0.00", "en-US" ) & "'>" &
-                        "<div class='card-h'><span class='card-t' data-k='tit'>" & vTit & "</span>" & BtnCopiar & "</div>" &
-                        "<div class='grid'>" &
-                            "<div class='f'><b>Município</b><span data-k='mun'>" & vMun & "</span></div>" &
-                            "<div class='f'><b>Mesorregião</b><span data-k='meso'>" & vMeso & "</span></div>" &
-                            "<div class='f'><b>Ano</b><span data-k='ano'>" & vAno & "</span></div>" &
-                            "<div class='f'><b>Edital / APQ</b><span data-k='num'>" & vAPQ & "</span></div>" &
-                            "<div class='f'><b>Área</b><span data-k='area'>" & vArea & "</span></div>" &
-                            "<div class='f'><b>Coordenador(a)</b><span data-k='coord'>" & vCoord & "</span></div>" &
-                            "<div class='f full'><b>Executora / Proponente</b><span data-k='exec'>" & vExec & "</span></div>" &
-                            vOrgaoHtml &
-                        "</div>" &
-                        "<div class='val'>" &
-                            "<span>Valor Concedente</span><b data-k='valor'>" & FORMAT ( vConc, "R$ #,##0.00", "pt-BR" ) & "</b>" &
-                            "<span>Total c/ Contrapartida</span><b data-k='aprov'>" & FORMAT ( vApv, "R$ #,##0.00", "pt-BR" ) & "</b>" &
-                        "</div>" &
-                        "<div class='f full card-resumo'><b>Resumo</b><span data-k='resumo'>" & vResumo & "</span></div>" &
-                    "</li>",
+                    "<li>" & vSafe & "</li>",
                 ""
             )
         RETURN
-            "<details class='sec' id='s" & vOrd & "' data-dir='" & vDir & "' open style='--c:" & vCor & "'>" &
+            "<details class='sec' id='s" & vOrd & "' data-dir='" & vDir & "' data-proj='" & vNome & "' open style='--c:" & vCor & "'>" &
                 "<summary class='sh'>" &
                     "<span class='dir-b' data-d='" & vDir & "'>" & vDir & "</span>" &
                     "<span class='sec-t'>" & vNome & "</span>" &
@@ -445,6 +433,7 @@ VAR CSS = "
 #rp .sec-chev{color:var(--mut);transition:transform .15s}
 #rp .sec[open] .sec-chev{transform:rotate(180deg)}
 #rp .cards{list-style:none;margin:0;padding:8px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px}
+#rp .cards>li:not(.card){display:none}
 #rp .card{border:1px solid var(--line);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:#fff;font-size:11px;position:relative;transition:border-color .14s,box-shadow .14s}
 #rp .card:hover{border-color:#cbd5e1;box-shadow:0 2px 8px rgba(15,23,42,.06)}
 #rp .card.oculto{display:none}
@@ -488,6 +477,8 @@ function q(s,e){return (e||root).querySelector(s);}
 function qa(s,e){return Array.prototype.slice.call((e||root).querySelectorAll(s));}
 function norm(s){return (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
 function normClean(s){return norm(s).replace(/\s+/g,' ');}
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escAttr(s){return esc(s).replace(/'/g,'&#39;').replace(/\x22/g,'&quot;');}
 function sha256Sync(ascii){
   function rightRotate(v,a){return (v>>>a)|(v<<(32-a));}
   var maxWord=Math.pow(2,32),i,j,res='',words=[];
@@ -574,7 +565,57 @@ var inp=q('#rp-q'),cnt=q('#rp-cnt'),semRes=q('#rp-empty'),resumoTxt=q('#rp-rtxt'
 var iaBar=q('#rp-iabar'),iaBtn=q('#rp-ia-btn'),iaAuth=q('#rp-iaauth'),iaKeyIn=q('#rp-iakey'),iaAuthErr=q('#rp-iaauth-err');
 var kProj=q('#rp-kp'),kProg=q('#rp-kg'),kMun=q('#rp-km'),kVal=q('#rp-kv'),kValLbl=q('#rp-kvl'),kSub=q('#rp-ks'),kApv=q('#rp-kav');
 var gMun=q('#rp-gmun'),gMeso=q('#rp-gmeso'),dirTag=q('#rp-dirtag'),munTag=q('#rp-muntag'),mesoTag=q('#rp-mesotag');
-var muns=qa('.mun'),dirs=qa('.dir'),fsDirs=qa('.fs-dir'),legDirs=qa('.leg-b'),chips=qa('.chip'),secs=qa('.sec'),cards=qa('.card');
+var muns=qa('.mun'),dirs=qa('.dir'),fsDirs=qa('.fs-dir'),legDirs=qa('.leg-b'),chips=qa('.chip'),secs=qa('.sec');
+var BTN_CP='<button class=cp type=button title=\'Copiar projeto\'><svg width=13 height=13 viewBox=\'0 0 24 24\'><use href=\'#icp\'/></svg></button>';
+function hidratarCartoes(){
+  secs.forEach(function(sec){
+    var ul=q('.cards',sec);if(!ul)return;
+    var rawLis=qa('li',ul);
+    if(!rawLis.length||rawLis[0].classList.contains('card'))return;
+    var sDirA=escAttr(sec.getAttribute('data-dir')||'');
+    var sProjA=escAttr(sec.getAttribute('data-proj')||'');
+    var out=[];
+    for(var i=0;i<rawLis.length;i++){
+      var p=(rawLis[i].textContent||'').split('\u00a6');
+      var tit=p[0]||'Sem título identificado';
+      var mun=p[1]||'Não identificado';
+      var meso=p[2]||'Não identificado';
+      var ano=(p[3]&&p[3]!=='0')?p[3]:'Não identificado';
+      var apq=p[4]||'Não se aplica';
+      var area=p[5]||'Não identificado';
+      var coord=p[6]||'Não identificado';
+      var exec=p[7]||'Não identificado';
+      var orgao=p[8]||'';
+      var nConc=parseFloat(p[9])||0;
+      var nApv=parseFloat(p[10])||0;
+      var res=p[11]||'Não informado';
+      var orgH=(orgao&&orgao!=='N/A')?('<div class=f><b>Órgão Estadual</b><span data-k=orgao>'+esc(orgao)+'</span></div>'):'';
+      out.push(
+        '<li class=card data-dir=\''+sDirA+'\' data-proj=\''+sProjA+'\' data-conc=\''+nConc.toFixed(2)+'\' data-apv=\''+nApv.toFixed(2)+'\'>'+
+          '<div class=card-h><span class=card-t data-k=tit>'+esc(tit)+'</span>'+BTN_CP+'</div>'+
+          '<div class=grid>'+
+            '<div class=f><b>Município</b><span data-k=mun>'+esc(mun)+'</span></div>'+
+            '<div class=f><b>Mesorregião</b><span data-k=meso>'+esc(meso)+'</span></div>'+
+            '<div class=f><b>Ano</b><span data-k=ano>'+esc(ano)+'</span></div>'+
+            '<div class=f><b>Edital / APQ</b><span data-k=num>'+esc(apq)+'</span></div>'+
+            '<div class=f><b>Área</b><span data-k=area>'+esc(area)+'</span></div>'+
+            '<div class=f><b>Coordenador(a)</b><span data-k=coord>'+esc(coord)+'</span></div>'+
+            '<div class=\'f full\'><b>Executora / Proponente</b><span data-k=exec>'+esc(exec)+'</span></div>'+
+            orgH+
+          '</div>'+
+          '<div class=val>'+
+            '<span>Valor Concedente</span><b data-k=valor>'+esc(fmtBRL(nConc))+'</b>'+
+            '<span>Total c/ Contrapartida</span><b data-k=aprov>'+esc(fmtBRL(nApv))+'</b>'+
+          '</div>'+
+          '<div class=\'f full card-resumo\'><b>Resumo</b><span data-k=resumo>'+esc(res)+'</span></div>'+
+        '</li>'
+      );
+    }
+    ul.innerHTML=out.join('');
+  });
+}
+hidratarCartoes();
+var cards=qa('.card');
 
 var IA_CFG={
   url:'https://riznpwpyfumjurinrcds.supabase.co',
@@ -1313,7 +1354,6 @@ if(ordSel)ordSel.addEventListener('change',ordenar);
 
 /* ---------- Formatação Institucional e Cópia (Individual, Word e Excel) ---------- */
 function txtOf(el){return el?(el.textContent||'').trim():'';}
-function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 function formatarProjetoTexto(card){
   var tit=txtOf(card.querySelector('.card-t'))||'Sem título';
