@@ -67,17 +67,26 @@ button {
   height: 100vh;
   z-index: 10;
   background: #000000;
+  /* Centraliza o relatório quando a proporção da tela não é 16:9 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .pbi-layer.active {
   z-index: 50;
 }
 
+/* Tamanho nativo (1920x1080 + 60px da barra do Power BI): o Power BI fica
+   em escala 1 e o app.js ajusta ao monitor com CSS zoom (texto nítido). */
 .pbi-layer iframe {
-  width: 100%;
-  height: 100%;
+  width: 1920px;
+  height: 1140px;
+  flex: none;
   border: none;
   display: block;
+  transform-origin: center center;
 }
 
 /* Spinner de carregamento do Power BI */

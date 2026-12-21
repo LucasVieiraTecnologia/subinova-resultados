@@ -728,6 +728,35 @@
     });
   }
 
+  /* ==========================================================================
+     NITIDEZ DO POWER BI (escala 1:1)
+     O Publish-to-Web encolhe a página com "transform: scale(x)" fracionário,
+     e o Chrome borra o visual HTML (iframe isolado) quando isso acontece.
+     Solução: abrir o relatório no tamanho nativo (1920x1080 de canvas +
+     60px da barra inferior do Power BI = 1920x1140), para o Power BI usar
+     escala 1, e ajustar ao monitor com CSS "zoom", que o navegador
+     re-renderiza em alta definição (não é um "esticar" de imagem).
+     ========================================================================== */
+  const PBI_LARGURA = 1920;
+  const PBI_ALTURA = 1140;
+  const suportaZoom = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.5');
+
+  function ajustarEscalaPBI() {
+    if (!pbiIframe || !pbiIframe.isConnected) return;
+    const escala = Math.min(window.innerWidth / PBI_LARGURA, window.innerHeight / PBI_ALTURA);
+    if (suportaZoom) {
+      pbiIframe.style.zoom = String(escala);
+      pbiIframe.style.transform = '';
+    } else {
+      pbiIframe.style.zoom = '';
+      pbiIframe.style.transform = `scale(${escala})`;
+    }
+  }
+
+  ajustarEscalaPBI();
+  window.addEventListener('resize', ajustarEscalaPBI);
+  document.addEventListener('fullscreenchange', ajustarEscalaPBI);
+
   if (btnSkipVideo) {
     btnSkipVideo.addEventListener('click', (e) => {
       e.stopPropagation();
