@@ -594,12 +594,16 @@ CREATE TABLE IF NOT EXISTS public.cache_sinonimos_busca (
     tema TEXT NOT NULL DEFAULT '',
     sinonimos JSONB NOT NULL DEFAULT '[]'::jsonb,
     excluir JSONB NOT NULL DEFAULT '[]'::jsonb,
+    filtros JSONB NOT NULL DEFAULT '{}'::jsonb,
     modelo TEXT NOT NULL,
     hits INTEGER NOT NULL DEFAULT 1,
     criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     ultimo_uso TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     expira_em TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days')
 );
+
+ALTER TABLE public.cache_sinonimos_busca
+    ADD COLUMN IF NOT EXISTS filtros JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_cache_sinonimos_expira
     ON public.cache_sinonimos_busca (expira_em);

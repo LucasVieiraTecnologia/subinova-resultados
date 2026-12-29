@@ -326,6 +326,7 @@ VAR CSS = "
 #rp .ia-orig{display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;background:#fff;border:1px solid #7dd3fc;color:#0284c7;font-size:9.5px;font-weight:700}
 #rp .ia-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;font-size:10.5px;font-weight:600}
 #rp .ia-chip.exc{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+#rp .ia-chip.flt{background:#eef2ff;color:#3730a3;border-color:#a5b4fc}
 #rp .ia-chip button{background:none;border:none;color:inherit;font-weight:700;cursor:pointer;padding:0 2px;font-size:12px;line-height:1;font-family:inherit}
 #rp .ia-chip button:hover{opacity:.7}
 #rp .ia-add{padding:3px 8px;border:1px solid #94a3b8;border-radius:999px;font-size:10.5px;width:142px;outline:none;background:#fff;color:var(--ink);font-family:inherit}
@@ -556,15 +557,17 @@ var MG_MUNS = {'juiz de fora':[1.99,3.0,11],'uberlandia':[-2.68,0.32,4],'lavras'
 var ALIAS_MUN = {'belo horizonte':'belo horizonte','contagem':'contagem','betim':'betim','uberlandia':'uberlandia','juiz de fora':'juiz de fora','montes claros':'montes claros','uberaba':'uberaba','governador valadares':'governador valadares','pocos de caldas':'pocos de caldas','ipatinga':'ipatinga','divinopolis':'divinopolis','sete lagoas':'sete lagoas','vicosa':'vicosa','lavras':'lavras','ouro preto':'ouro preto','itajauba':'itajuba','itajuba':'itajuba','patos de minas':'patos de minas','pouso alegre':'pouso alegre','araxa':'araxa','varginha':'varginha','diamantina':'diamantina','barbacena':'barbacena','sao joao del rei':'sao joao del-rei','sao joao del-rei':'sao joao del-rei'};
 
 /* ---------------- ESTADO GLOBAL E ELEMENTOS ---------------- */
-var realce=null,dirsAtivas={},munAtivo='',munLabel='',mesoAtiva=-1,modo3D='mun',autoSpin=false,atualizarCena3D=null;
+var realce=null,dirsAtivas={},munAtivo='',munLabel='',mesoAtiva=-1,anosAtivos=[],modo3D='mun',autoSpin=false,atualizarCena3D=null;
 function qtdDirs(){return Object.keys(dirsAtivas).length;}
 function dirOk(d){return qtdDirs()===0||Boolean(dirsAtivas[d]);}
 function dirAtivaSingle(){var k=Object.keys(dirsAtivas);return k.length===1?k[0]:null;}
+function anoOk(a){return !anosAtivos.length||anosAtivos.indexOf(a)>-1;}
+function munCardOk(li){if(munAtivo)return li._mun===munAtivo;if(estadoIA.ativa&&estadoIA.municipios&&estadoIA.municipios.length)return estadoIA.municipios.indexOf(li._mun)>-1;return true;}
 
 var inp=q('#rp-q'),cnt=q('#rp-cnt'),semRes=q('#rp-empty'),resumoTxt=q('#rp-rtxt'),totBar=q('#rp-tot'),ordSel=q('#rp-ord');
 var iaBar=q('#rp-iabar'),iaBtn=q('#rp-ia-btn'),iaAuth=q('#rp-iaauth'),iaKeyIn=q('#rp-iakey'),iaAuthErr=q('#rp-iaauth-err');
 var kProj=q('#rp-kp'),kProg=q('#rp-kg'),kMun=q('#rp-km'),kVal=q('#rp-kv'),kValLbl=q('#rp-kvl'),kSub=q('#rp-ks'),kApv=q('#rp-kav');
-var gMun=q('#rp-gmun'),gMeso=q('#rp-gmeso'),dirTag=q('#rp-dirtag'),munTag=q('#rp-muntag'),mesoTag=q('#rp-mesotag');
+var gMun=q('#rp-gmun'),gMeso=q('#rp-gmeso'),dirTag=q('#rp-dirtag'),munTag=q('#rp-muntag'),mesoTag=q('#rp-mesotag'),anoTag=q('#rp-anotag');
 var muns=qa('.mun'),dirs=qa('.dir'),fsDirs=qa('.fs-dir'),legDirs=qa('.leg-b'),chips=qa('.chip'),secs=qa('.sec');
 var BTN_CP='<button class=cp type=button title=\'Copiar projeto\'><svg width=13 height=13 viewBox=\'0 0 24 24\'><use href=\'#icp\'/></svg></button>';
 function hidratarCartoes(){
@@ -653,6 +656,163 @@ var DICIONARIO_MG=[
 
 var STOPWORDS_IA={quero:1,tudo:1,de:1,da:1,do:1,das:1,dos:1,sobre:1,com:1,para:1,em:1,no:1,na:1,nos:1,nas:1,um:1,uma:1,uns:1,umas:1,os:1,as:1,a:1,o:1,e:1,ou:1,por:1,que:1,projetos:1,projeto:1,inovacao:1,tecnologia:1,minas:1,gerais:1,area:1,programa:1,todos:1,todas:1,buscar:1,pesquisar:1,filtrar:1,mostrar:1,mostre:1,me:1,ver:1,tema:1,assunto:1,relacionados:1,relacionado:1};
 
+var STOPWORDS_FILTRO={apenas:1,somente:1,so:1,exclusivamente:1,unicamente:1,exato:1,exatamente:1,municipio:1,municipios:1,cidade:1,cidades:1,regiao:1,regioes:1,mesorregiao:1,mesorregioes:1,diretoria:1,diretorias:1,ano:1,anos:1,mg:1,estado:1};
+Object.keys(STOPWORDS_IA).forEach(function(k){STOPWORDS_FILTRO[k]=1;});
+
+var MESO_ALIASES=[
+  {idx:6,padroes:['regiao metropolitana de belo horizonte','metropolitana de belo horizonte','regiao metropolitana de bh','regiao metropolitana bh','metropolitana de bh','metropolitana bh','regiao metropolitana','rmbh','grande bh']},
+  {idx:4,padroes:['triangulo mineiro alto paranaiba','triangulo mineiro e alto paranaiba','triangulo mineiro','alto paranaiba','triangulo']},
+  {idx:9,padroes:['sul sudoeste de minas','sul e sudoeste de minas','sudoeste de minas','sul de minas','sul sudoeste','sul mineiro']},
+  {idx:11,padroes:['zona da mata mineira','zona da mata']},
+  {idx:1,padroes:['norte de minas','norte mineiro','norte mg']},
+  {idx:0,padroes:['noroeste de minas','noroeste mineiro','noroeste']},
+  {idx:2,padroes:['vale do jequitinhonha','jequitinhonha']},
+  {idx:3,padroes:['vale do mucuri','mucuri']},
+  {idx:5,padroes:['central mineira']},
+  {idx:7,padroes:['vale do rio doce','rio doce']},
+  {idx:8,padroes:['oeste de minas','oeste mineiro','oeste mg']},
+  {idx:10,padroes:['campo das vertentes','vertentes']}
+];
+
+var MUN_ALIASES_IA={'bh':'belo horizonte','beaga':'belo horizonte','capital mineira':'belo horizonte','jf':'juiz de fora','gv':'governador valadares','udi':'uberlandia','moc':'montes claros','sao joao del rei':'sao joao del-rei'};
+
+var MUNS_AMBIGUOS={arcos:1,bandeira:1,bicas:1,caldas:1,campanha:1,chacara:1,claudio:1,coluna:1,contagem:1,divino:1,esmeraldas:1,extrema:1,florestal:1,formiga:1,frutal:1,goiabeira:1,jacinto:1,liberdade:1,luminarias:1,machado:1,mariana:1,oliveira:1,paiva:1,papagaios:1,patrocinio:1,pavao:1,perdigao:1,perdoes:1,periquito:1,pescador:1,planura:1,pompeu:1,raposos:1,resplendor:1,sacramento:1,salinas:1,serranos:1,timoteo:1,toledo:1,vieiras:1,virginia:1};
+
+function titleCaseBR(s){
+  var min={'de':1,'da':1,'do':1,'das':1,'dos':1,'e':1,'del':1};
+  return (s||'').split(' ').map(function(w,i){
+    if(!w)return '';
+    if(i>0&&min[w])return w;
+    return w.charAt(0).toUpperCase()+w.slice(1);
+  }).join(' ');
+}
+
+function resolverMunicipio(nome){
+  var n=normClean(nome).replace(/\s*-\s*mg$/,'').trim();
+  if(!n||n==='nao identificado'||n==='municipio nao identificado')return null;
+  if(MUN_ALIASES_IA[n])n=MUN_ALIASES_IA[n];
+  if(ALIAS_MUN[n])n=ALIAS_MUN[n];
+  if(munLabelMap[n])return {key:n,label:munLabelMap[n]};
+  var nSemHifen=n.replace(/-/g,' ');
+  var chaves=Object.keys(munLabelMap);
+  for(var i=0;i<chaves.length;i++){
+    var k=chaves[i];
+    if(k&&k.replace(/-/g,' ')===nSemHifen){
+      return {key:k,label:munLabelMap[k]};
+    }
+  }
+  if(MG_MUNS[n]!==undefined)return {key:n,label:titleCaseBR(n)};
+  if(MG_MUNS[nSemHifen]!==undefined)return {key:nSemHifen,label:titleCaseBR(nSemHifen)};
+  return null;
+}
+
+function resolverMesorregiao(nome){
+  var n=normClean(nome).replace(/[\/,]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!n)return -1;
+  for(var i=0;i<MG_MESOS.length;i++){
+    if(normClean(MG_MESOS[i].n).replace(/[\/,]+/g,' ').replace(/\s+/g,' ').trim()===n)return i;
+  }
+  for(var j=0;j<MESO_ALIASES.length;j++){
+    var ps=MESO_ALIASES[j].padroes;
+    for(var k=0;k<ps.length;k++){
+      if(ps[k]===n)return MESO_ALIASES[j].idx;
+    }
+  }
+  return -1;
+}
+
+function limparStopwordsFiltro(txt){
+  return normClean(txt).replace(/[,;:.!?()\/]+/g,' ').split(/\s+/).filter(function(w){
+    return w.length>=2&&!STOPWORDS_FILTRO[w];
+  }).join(' ');
+}
+
+function extrairFiltrosLocais(frasePositiva){
+  var work=normClean(frasePositiva).replace(/[,;:.!?()\/]+/g,' ').replace(/\s+/g,' ').trim();
+  var mesos=[],mesoSet={},dirsArr=[],dirSet={},anosArr=[],anoSet={},munKeys=[],munLbls=[],munSet={};
+  if(!work)return {filtros:{municipios:[],municipiosLabels:[],mesorregioes:[],diretorias:[],anos:[]},temFiltros:false,restoTematico:''};
+
+  /* 1) Mesorregiões primeiro (evita que 'Região Metropolitana de BH' vire município BH) */
+  var mesoPats=[];
+  MESO_ALIASES.forEach(function(m){
+    m.padroes.forEach(function(p){mesoPats.push({idx:m.idx,p:p});});
+  });
+  mesoPats.sort(function(a,b){return b.p.length-a.p.length;});
+  for(var mi=0;mi<mesoPats.length;mi++){
+    var mp=mesoPats[mi];
+    var rMeso=new RegExp('(?:^|[^a-z0-9])((?:em|na|no|da|do|de)\\s+)?('+escaparRegex(mp.p)+')(?:$|[^a-z0-9])','g');
+    if(rMeso.test(work)){
+      if(!mesoSet[mp.idx]){mesoSet[mp.idx]=1;mesos.push(mp.idx);}
+      work=work.replace(rMeso,' ').replace(/\s+/g,' ').trim();
+    }
+  }
+
+  /* 2) Diretorias */
+  var rDir=/(?:^|[^a-z0-9])(dpd|dctt|dipro|diae)(?:$|[^a-z0-9])/g;
+  var mDir;
+  while((mDir=rDir.exec(work))!==null){
+    var dSigla=mDir[1].toUpperCase();
+    if(!dirSet[dSigla]){dirSet[dSigla]=1;dirsArr.push(dSigla);}
+  }
+  work=work.replace(/(?:^|[^a-z0-9])(?:(?:da|de|do|na|no|em)\s+)?(?:diretoria\s+)?(dpd|dctt|dipro|diae)(?=$|[^a-z0-9])/g,' ').replace(/\s+/g,' ').trim();
+
+  /* 3) Anos (4 dígitos) */
+  var rAno=/(?:^|[^a-z0-9])((?:19|20)\d{2})(?:$|[^a-z0-9])/g;
+  var mAno;
+  while((mAno=rAno.exec(work))!==null){
+    if(!anoSet[mAno[1]]){anoSet[mAno[1]]=1;anosArr.push(mAno[1]);}
+  }
+  work=work.replace(/(?:^|[^a-z0-9])(?:(?:em|de|do|no|ano\s+de|ano)\s+)?((?:19|20)\d{2})(?=$|[^a-z0-9])/g,' ').replace(/\s+/g,' ').trim();
+
+  /* 4) Municípios (candidatos ordenados por tamanho decrescente) */
+  var candMap={};
+  Object.keys(munLabelMap).forEach(function(k){
+    var nk=normClean(k).replace(/\s*-\s*mg$/,'').trim();
+    if(nk.length>=2&&nk!=='nao identificado'&&nk!=='municipio nao identificado')candMap[nk]=1;
+  });
+  Object.keys(MG_MUNS).forEach(function(k){
+    var nk=normClean(k).replace(/\s*-\s*mg$/,'').trim();
+    if(nk.length>=2)candMap[nk]=1;
+  });
+  Object.keys(MUN_ALIASES_IA).forEach(function(k){candMap[k]=1;});
+  var cands=Object.keys(candMap).sort(function(a,b){return b.length-a.length;});
+
+  var restoSemStopInicial=limparStopwordsFiltro(work);
+  for(var ci=0;ci<cands.length;ci++){
+    var cName=cands[ci];
+    var amb=Boolean(MUNS_AMBIGUOS[cName]);
+    var escC=escaparRegex(cName);
+    var patMatch=new RegExp('(?:^|[^a-z0-9])'+escC+'(?:$|[^a-z0-9])');
+    if(!patMatch.test(work))continue;
+
+    var casou=false;
+    var patComMarcador=new RegExp('(?:^|[^a-z0-9])(?:na cidade de|no municipio de|cidade de|municipio de|cidade|municipio|em|no|na)\\s+'+escC+'(?=$|[^a-z0-9])');
+    if(amb){
+      if(restoSemStopInicial===cName||patComMarcador.test(work))casou=true;
+    }else{
+      casou=true;
+    }
+    if(!casou)continue;
+
+    var resM=resolverMunicipio(cName);
+    if(!resM)continue;
+    if(!munSet[resM.key]){munSet[resM.key]=1;munKeys.push(resM.key);munLbls.push(resM.label);}
+
+    var patRem=new RegExp('(?:^|[^a-z0-9])(?:(?:na cidade de|no municipio de|cidade de|municipio de|cidade|municipio|em|no|na|de|do|da)\\s+)?'+escC+'(?=$|[^a-z0-9])','g');
+    work=work.replace(patRem,' ').replace(/\s+/g,' ').trim();
+    restoSemStopInicial=limparStopwordsFiltro(work);
+    if(munKeys.length>=5)break;
+  }
+
+  var restoTematico=limparStopwordsFiltro(work);
+  var temFiltros=Boolean(munKeys.length||mesos.length||dirsArr.length||anosArr.length);
+  return {
+    filtros:{municipios:munKeys,municipiosLabels:munLbls,mesorregioes:mesos,diretorias:dirsArr,anos:anosArr},
+    temFiltros:temFiltros,
+    restoTematico:restoTematico
+  };
+}
+
 function escaparRegex(s){return (s||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function criarRegexTermo(termoNorm){
   var escT=escaparRegex(termoNorm);
@@ -725,8 +885,9 @@ function buscarNoDicionarioLocal(frase){
   return {tema:melhor.tema,origem:'local',sinonimos:sinonimos,excluir:excluir};
 }
 
-var estadoIA={ativa:false,carregando:false,tema:'',origem:'',sinonimos:[],excluir:[],erro:''};
-var iaChaveHash='',iaConsultaPendente='',ordAntesIA='padrao';
+var estadoIA={ativa:false,carregando:false,tema:'',origem:'',sinonimos:[],excluir:[],erro:'',municipios:[],municipiosLabels:[],mesorregioes:[],diretorias:[],anos:[],_regsExc:[]};
+var iaFiltrosAplicados={mun:false,meso:false,dirs:false,anos:false};
+var iaChaveHash='',iaConsultaPendente='',iaFiltrosPendentes=null,iaExcluirPendentes=null,ordAntesIA='padrao';
 
 var baseTotal=parseInt(root.getAttribute('data-total'),10)||cards.length;
 var baseProg=parseInt(root.getAttribute('data-progs'),10)||secs.length;
@@ -739,19 +900,28 @@ muns.forEach(function(m){var r=m.getAttribute('data-mun')||'';munLabelMap[norm(r
 secs.forEach(function(s,idx){s._secIdx=idx;});
 
 cards.forEach(function(li,idx){
-  var eMun=li.querySelector('[data-k=mun]'),eTit=li.querySelector('[data-k=tit]'),eVal=li.querySelector('[data-k=valor]');
+  var eMun=li.querySelector('[data-k=mun]'),eMeso=li.querySelector('[data-k=meso]'),eAno=li.querySelector('[data-k=ano]'),eTit=li.querySelector('[data-k=tit]'),eVal=li.querySelector('[data-k=valor]');
   var eArea=li.querySelector('[data-k=area]'),eRes=li.querySelector('[data-k=resumo]');
+  var eCoord=li.querySelector('[data-k=coord]'),eExec=li.querySelector('[data-k=exec]'),eOrgao=li.querySelector('[data-k=orgao]'),eNum=li.querySelector('[data-k=num]');
   li._mun=eMun?norm(eMun.textContent):'';
   li._munRaw=eMun?eMun.textContent.trim():'';
   if(li._mun&&!munLabelMap[li._mun])munLabelMap[li._mun]=li._munRaw;
+  li._mesoNorm=eMeso?normClean(eMeso.textContent):'';
+  li._ano=eAno?(eAno.textContent||'').trim():'';
   var kAlias=ALIAS_MUN[li._mun]||li._mun,infoM=MG_MUNS[kAlias];
   li._mi=(infoM!==undefined)?infoM[2]:-1;
+  if(li._mi===-1&&li._mesoNorm){
+    for(var mi=0;mi<MG_MESOS.length;mi++){
+      if(normClean(MG_MESOS[mi].n)===li._mesoNorm){li._mi=mi;break;}
+    }
+  }
   li._tit=eTit?norm(eTit.textContent):'';
   li._titClean=eTit?normClean(eTit.textContent):'';
   li._proj=li.getAttribute('data-proj')||'';
   li._projNorm=normClean(li._proj);
   li._area=eArea?normClean(eArea.textContent):'';
   li._res=eRes?normClean(eRes.textContent):'';
+  li._outros=normClean([eCoord,eExec,eOrgao,eNum].map(function(x){return x?x.textContent:'';}).join(' '));
   li._t=normClean(li.textContent);
   var rawConc=li.getAttribute('data-conc');
   if(rawConc!==null){li._vc=parseFloat(rawConc)||0;}
@@ -891,7 +1061,140 @@ function ordenar(){
   }
 }
 
-/* ---------- Motor de Busca Semântica (Pontuação Ponderada + Chips + Haiku) ---------- */
+/* ---------- Motor de Busca Semântica (Pontuação Ponderada + Filtros Estruturados + Haiku) ---------- */
+function temFiltrosObj(f){
+  return Boolean(f&&((f.municipios&&f.municipios.length)||(f.mesorregioes&&f.mesorregioes.length)||(f.diretorias&&f.diretorias.length)||(f.anos&&f.anos.length)));
+}
+function temFiltrosIAAtivos(){
+  return Boolean(iaFiltrosAplicados.mun||iaFiltrosAplicados.meso||iaFiltrosAplicados.dirs||iaFiltrosAplicados.anos||(estadoIA.municipios&&estadoIA.municipios.length));
+}
+function listaUnica(arr){
+  var out=[],vistos={};
+  (arr||[]).forEach(function(x){
+    if(x===null||x===undefined||x==='')return;
+    var k=String(x);
+    if(!vistos[k]){vistos[k]=1;out.push(x);}
+  });
+  return out;
+}
+function mesclarFiltrosIA(localF,remotoF){
+  var munKeys=[],munLbls=[],munSet={},mesos=[],mesoSet={},dirsArr=[],dirSet={},anosArr=[],anoSet={};
+  function addMun(val){
+    if(!val)return;
+    var res=resolverMunicipio(val);
+    if(res){
+      if(!munSet[res.key]){munSet[res.key]=1;munKeys.push(res.key);munLbls.push(res.label);}
+    }
+  }
+  function addMeso(val){
+    if(val===null||val===undefined||val==='')return;
+    var idx=(typeof val==='number')?val:resolverMesorregiao(val);
+    if(idx>=0&&MG_MESOS[idx]&&!mesoSet[idx]){mesoSet[idx]=1;mesos.push(idx);}
+  }
+  function addDir(val){
+    var d=String(val||'').trim().toUpperCase();
+    if((d==='DPD'||d==='DCTT'||d==='DIPRO'||d==='DIAE')&&!dirSet[d]){dirSet[d]=1;dirsArr.push(d);}
+  }
+  function addAno(val){
+    var a=String(val||'').trim();
+    if(/^(19|20)\d{2}$/.test(a)&&!anoSet[a]){anoSet[a]=1;anosArr.push(a);}
+  }
+  if(localF){
+    (localF.municipiosLabels||localF.municipios||[]).forEach(addMun);
+    (localF.mesorregioes||[]).forEach(addMeso);
+    (localF.diretorias||[]).forEach(addDir);
+    (localF.anos||[]).forEach(addAno);
+  }
+  if(remotoF&&typeof remotoF==='object'){
+    (remotoF.municipios||[]).forEach(addMun);
+    (remotoF.mesorregioes||[]).forEach(addMeso);
+    (remotoF.diretorias||[]).forEach(addDir);
+    (remotoF.anos||[]).forEach(addAno);
+  }
+  return {municipios:munKeys,municipiosLabels:munLbls,mesorregioes:mesos,diretorias:dirsArr,anos:anosArr};
+}
+function removerRedundantesFiltros(sinonimos,filtros){
+  var bloq={},temBH=false;
+  (filtros.municipios||[]).forEach(function(m){
+    var nm=normClean(m);
+    if(nm)bloq[nm]=1;
+    if(nm==='belo horizonte'||nm==='bh')temBH=true;
+  });
+  (filtros.municipiosLabels||[]).forEach(function(m){
+    var nm=normClean(m);
+    if(nm)bloq[nm]=1;
+  });
+  (filtros.mesorregioes||[]).forEach(function(idx){
+    if(MG_MESOS[idx])bloq[normClean(MG_MESOS[idx].n)]=1;
+  });
+  (filtros.diretorias||[]).forEach(function(d){bloq[normClean(d)]=1;});
+  (filtros.anos||[]).forEach(function(a){bloq[String(a)]=1;});
+  if(temBH){
+    ['belo horizonte','bh','beaga','capital mineira','rmbh','regiao metropolitana bh','regiao metropolitana de bh','regiao metropolitana de belo horizonte','grande bh'].forEach(function(t){bloq[t]=1;});
+  }
+  return (sinonimos||[]).filter(function(s){
+    var ns=normClean(s);
+    return ns&&!bloq[ns];
+  });
+}
+function montarTemaFiltros(filtros){
+  var partes=[];
+  if(filtros.municipiosLabels&&filtros.municipiosLabels.length)partes.push(filtros.municipiosLabels.join(', '));
+  if(filtros.mesorregioes&&filtros.mesorregioes.length)partes.push(filtros.mesorregioes.map(function(i){return MG_MESOS[i]?MG_MESOS[i].n:'';}).filter(Boolean).join(', '));
+  if(filtros.diretorias&&filtros.diretorias.length)partes.push(filtros.diretorias.join(', '));
+  if(filtros.anos&&filtros.anos.length)partes.push(filtros.anos.join(', '));
+  return partes.join(' · ')||'Filtro estruturado';
+}
+function reverterFiltrosIA(){
+  if(iaFiltrosAplicados.mun){munAtivo='';munLabel='';iaFiltrosAplicados.mun=false;}
+  if(iaFiltrosAplicados.meso){mesoAtiva=-1;iaFiltrosAplicados.meso=false;}
+  if(iaFiltrosAplicados.dirs){dirsAtivas={};iaFiltrosAplicados.dirs=false;}
+  if(iaFiltrosAplicados.anos){anosAtivos=[];iaFiltrosAplicados.anos=false;}
+  estadoIA.municipios=[];
+  estadoIA.municipiosLabels=[];
+  estadoIA.mesorregioes=[];
+  estadoIA.diretorias=[];
+  estadoIA.anos=[];
+}
+function aplicarFiltrosEstruturadosIA(filtros){
+  reverterFiltrosIA();
+  if(!filtros)return;
+  var mKeys=filtros.municipios||[];
+  var mLbls=filtros.municipiosLabels||mKeys;
+  var mesos=filtros.mesorregioes||[];
+  var dirsF=filtros.diretorias||[];
+  var anosF=filtros.anos||[];
+  if(mKeys.length===1){
+    munAtivo=mKeys[0];
+    munLabel=mLbls[0]||mKeys[0];
+    iaFiltrosAplicados.mun=true;
+    if(!mesos.length)mesoAtiva=-1;
+  }else if(mKeys.length>1){
+    munAtivo='';munLabel='';iaFiltrosAplicados.mun=false;
+    estadoIA.municipios=mKeys.slice();
+    estadoIA.municipiosLabels=mLbls.slice();
+    if(!mesos.length)mesoAtiva=-1;
+  }
+  if(mesos.length>=1){
+    mesoAtiva=mesos[0];
+    iaFiltrosAplicados.meso=true;
+    estadoIA.mesorregioes=mesos.slice();
+    if(!mKeys.length){munAtivo='';munLabel='';iaFiltrosAplicados.mun=false;}
+  }
+  if(dirsF.length>=1){
+    dirsAtivas={};
+    dirsF.forEach(function(d){dirsAtivas[d]=true;});
+    if(qtdDirs()===4)dirsAtivas={};
+    else iaFiltrosAplicados.dirs=true;
+    estadoIA.diretorias=dirsF.slice();
+  }
+  if(anosF.length>=1){
+    anosAtivos=anosF.slice();
+    iaFiltrosAplicados.anos=true;
+    estadoIA.anos=anosF.slice();
+  }
+}
+
 function calcularPontuacaoIA(){
   var regsSin=estadoIA.sinonimos.map(function(t){
     var n=normClean(t);
@@ -901,6 +1204,7 @@ function calcularPontuacaoIA(){
     var n=normClean(t);
     return n?{label:t,regex:criarRegexTermo(n)}:null;
   }).filter(Boolean);
+  estadoIA._regsExc=regsExc;
 
   cards.forEach(function(li){
     li._iaScore=0;
@@ -916,7 +1220,7 @@ function calcularPontuacaoIA(){
       if(item.regex.test(li._projNorm))p+=IA_CFG.pesos.proj;
       if(item.regex.test(li._area))p+=IA_CFG.pesos.area;
       if(item.regex.test(li._res))p+=IA_CFG.pesos.res;
-      if(p===0&&item.regex.test(li._t))p+=IA_CFG.pesos.outros;
+      if(p===0&&item.regex.test(li._outros))p+=IA_CFG.pesos.outros;
       if(p>0){pts+=p;casados.push(item.label);}
     }
     li._iaScore=pts;
@@ -925,7 +1229,14 @@ function calcularPontuacaoIA(){
 }
 
 function textoCardOk(li,termos){
-  if(estadoIA.ativa)return (li._iaScore||0)>0;
+  if(estadoIA.ativa){
+    if(estadoIA.sinonimos.length>0)return (li._iaScore||0)>0;
+    var rExc=estadoIA._regsExc||[];
+    for(var j=0;j<rExc.length;j++){
+      if(rExc[j].regex.test(li._t))return false;
+    }
+    return true;
+  }
   if(!termos||!termos.length)return true;
   return termos.every(function(t){return li._t.indexOf(t)>-1;});
 }
@@ -958,6 +1269,8 @@ function fecharAuthIA(){
   if(iaAuth)iaAuth.classList.remove('on');
   if(iaAuthErr)iaAuthErr.textContent='';
   iaConsultaPendente='';
+  iaFiltrosPendentes=null;
+  iaExcluirPendentes=null;
 }
 
 function confirmarAuthIA(){
@@ -972,8 +1285,25 @@ function confirmarAuthIA(){
   if(iaAuth)iaAuth.classList.remove('on');
   if(iaAuthErr)iaAuthErr.textContent='';
   var pend=iaConsultaPendente;
+  var pendF=iaFiltrosPendentes;
+  var pendE=iaExcluirPendentes;
   iaConsultaPendente='';
-  if(pend)chamarEdgeFunctionIA(pend);
+  iaFiltrosPendentes=null;
+  iaExcluirPendentes=null;
+  if(pend)chamarEdgeFunctionIA(pend,pendF,pendE);
+}
+
+function criarChipFiltroIA(texto,onRemove){
+  var chip=document.createElement('span');
+  chip.className='ia-chip flt';
+  chip.appendChild(document.createTextNode(texto+' '));
+  var bx=document.createElement('button');
+  bx.type='button';
+  bx.title='Remover filtro';
+  bx.textContent='×';
+  bx.addEventListener('click',onRemove);
+  chip.appendChild(bx);
+  return chip;
 }
 
 function renderizarBarraIA(){
@@ -996,13 +1326,48 @@ function renderizarBarraIA(){
   if(estadoIA.ativa){
     var meta=document.createElement('span');
     meta.className='ia-meta';
-    meta.textContent='Tema: '+(estadoIA.tema||'Busca semântica');
+    meta.textContent=(estadoIA.origem==='filtro'?'Filtro: ':'Tema: ')+(estadoIA.tema||'Busca semântica');
     iaBar.appendChild(meta);
 
     var orig=document.createElement('span');
     orig.className='ia-orig';
-    orig.textContent=(estadoIA.origem==='cache')?'Cache Supabase':((estadoIA.origem==='ia')?'Claude Haiku':'Dicionário local');
+    orig.textContent=(estadoIA.origem==='cache')?'Cache Supabase':((estadoIA.origem==='ia')?'Claude Haiku':((estadoIA.origem==='filtro')?'Filtro exato':'Dicionário local'));
     iaBar.appendChild(orig);
+
+    if(iaFiltrosAplicados.mun&&munAtivo){
+      iaBar.appendChild(criarChipFiltroIA('Município: '+munLabel,function(){
+        munAtivo='';munLabel='';iaFiltrosAplicados.mun=false;
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      }));
+    }else if(estadoIA.municipios&&estadoIA.municipios.length){
+      iaBar.appendChild(criarChipFiltroIA('Municípios: '+estadoIA.municipiosLabels.join(', '),function(){
+        estadoIA.municipios=[];estadoIA.municipiosLabels=[];
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      }));
+    }
+    if(iaFiltrosAplicados.meso&&mesoAtiva>=0&&MG_MESOS[mesoAtiva]){
+      iaBar.appendChild(criarChipFiltroIA('Região: '+MG_MESOS[mesoAtiva].n,function(){
+        mesoAtiva=-1;iaFiltrosAplicados.meso=false;estadoIA.mesorregioes=[];
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      }));
+    }
+    if(iaFiltrosAplicados.dirs&&qtdDirs()>0){
+      iaBar.appendChild(criarChipFiltroIA('Diretoria: '+Object.keys(dirsAtivas).join(', '),function(){
+        dirsAtivas={};iaFiltrosAplicados.dirs=false;estadoIA.diretorias=[];
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      }));
+    }
+    if(iaFiltrosAplicados.anos&&anosAtivos.length){
+      iaBar.appendChild(criarChipFiltroIA('Ano: '+anosAtivos.join(', '),function(){
+        anosAtivos=[];iaFiltrosAplicados.anos=false;estadoIA.anos=[];
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{renderizarBarraIA();filtrar();}
+      }));
+    }
 
     estadoIA.sinonimos.forEach(function(termo,idx){
       var chip=document.createElement('span');
@@ -1014,8 +1379,11 @@ function renderizarBarraIA(){
       bx.textContent='×';
       bx.addEventListener('click',function(){
         estadoIA.sinonimos.splice(idx,1);
-        if(!estadoIA.sinonimos.length)desativarIA(false);
-        else{renderizarBarraIA();filtrar();}
+        if(!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(false);
+        else{
+          if(!estadoIA.sinonimos.length&&ordSel&&ordSel.value==='relevancia'){ordSel.value=ordAntesIA||'padrao';ordenar();}
+          renderizarBarraIA();filtrar();
+        }
       });
       chip.appendChild(bx);
       iaBar.appendChild(chip);
@@ -1094,6 +1462,8 @@ function desativarIA(silencioso){
   estadoIA.sinonimos=[];
   estadoIA.excluir=[];
   estadoIA.erro='';
+  estadoIA._regsExc=[];
+  reverterFiltrosIA();
   if(estavaAtiva){
     cards.forEach(function(li){
       li._iaScore=0;
@@ -1110,25 +1480,34 @@ function desativarIA(silencioso){
 }
 
 function ativarResultadoIA(res){
+  var filtrosMesclados=mesclarFiltrosIA(res.filtros,null);
+  var sinLimpos=removerRedundantesFiltros(Array.isArray(res.sinonimos)?res.sinonimos.slice():[],filtrosMesclados);
   estadoIA.ativa=true;
-  estadoIA.tema=res.tema||'';
+  estadoIA.tema=res.tema||montarTemaFiltros(filtrosMesclados);
   estadoIA.origem=res.origem||'local';
-  estadoIA.sinonimos=Array.isArray(res.sinonimos)?res.sinonimos.slice():[];
+  estadoIA.sinonimos=sinLimpos;
   estadoIA.excluir=Array.isArray(res.excluir)?res.excluir.slice():[];
   estadoIA.erro='';
-  if(ordSel&&ordSel.value!=='relevancia'){
-    ordAntesIA=ordSel.value;
-    ordSel.value='relevancia';
+  aplicarFiltrosEstruturadosIA(filtrosMesclados);
+  if(estadoIA.sinonimos.length>0){
+    if(ordSel&&ordSel.value!=='relevancia'){
+      ordAntesIA=ordSel.value;
+      ordSel.value='relevancia';
+    }
+  }else if(ordSel&&ordSel.value==='relevancia'){
+    ordSel.value=ordAntesIA||'padrao';
   }
   fecharAuthIA();
   renderizarBarraIA();
   filtrar();
 }
 
-function chamarEdgeFunctionIA(frase){
+function chamarEdgeFunctionIA(frase,filtrosLocais,excluirLocais){
   if(estadoIA.carregando)return;
   if(!iaChaveHash){
     iaConsultaPendente=frase;
+    iaFiltrosPendentes=filtrosLocais||null;
+    iaExcluirPendentes=excluirLocais||null;
     abrirAuthIA('');
     return;
   }
@@ -1154,6 +1533,8 @@ function chamarEdgeFunctionIA(frase){
     if(r.status===401||r.status===403){
       iaChaveHash='';
       iaConsultaPendente=frase;
+      iaFiltrosPendentes=filtrosLocais||null;
+      iaExcluirPendentes=excluirLocais||null;
       renderizarBarraIA();
       abrirAuthIA((r.dados&&r.dados.error)||'Chave inválida ou expirada.');
       return;
@@ -1163,14 +1544,35 @@ function chamarEdgeFunctionIA(frase){
       renderizarBarraIA();
       return;
     }
-    if(!Array.isArray(r.dados.sinonimos)||!r.dados.sinonimos.length){
-      estadoIA.erro='Nenhum sinônimo identificado para essa frase. Tente reformular.';
+    var filtrosMesclados=mesclarFiltrosIA(filtrosLocais,r.dados.filtros);
+    var excluirMesclados=listaUnica((excluirLocais||[]).concat(Array.isArray(r.dados.excluir)?r.dados.excluir:[]));
+    var sinLimpos=removerRedundantesFiltros(Array.isArray(r.dados.sinonimos)?r.dados.sinonimos:[],filtrosMesclados);
+    if(!sinLimpos.length&&!temFiltrosObj(filtrosMesclados)){
+      estadoIA.erro='Nenhum sinônimo ou filtro identificado para essa frase. Tente reformular.';
       renderizarBarraIA();
       return;
     }
-    ativarResultadoIA(r.dados);
+    ativarResultadoIA({
+      tema:r.dados.tema||'',
+      origem:r.dados.origem||'ia',
+      sinonimos:sinLimpos,
+      excluir:excluirMesclados,
+      filtros:filtrosMesclados
+    });
   }).catch(function(){
     estadoIA.carregando=false;
+    if(temFiltrosObj(filtrosLocais)){
+      ativarResultadoIA({
+        tema:montarTemaFiltros(filtrosLocais),
+        origem:'filtro',
+        sinonimos:[],
+        excluir:excluirLocais||[],
+        filtros:filtrosLocais
+      });
+      estadoIA.erro='Consulta externa indisponível; filtros estruturados aplicados localmente.';
+      renderizarBarraIA();
+      return;
+    }
     estadoIA.erro='Chamada externa indisponível ou bloqueada pelo ambiente. Use termos do dicionário local ou adicione termos manualmente.';
     renderizarBarraIA();
   });
@@ -1184,16 +1586,38 @@ function executarBuscaInteligente(forcarHaiku){
     renderizarBarraIA();
     return;
   }
-  if(!forcarHaiku){
-    var local=buscarNoDicionarioLocal(frase);
-    if(local){ativarResultadoIA(local);return;}
+  var parsed=extrairNegacoesLocal(frase);
+  var localExt=extrairFiltrosLocais(parsed.positiva);
+
+  if(localExt.temFiltros&&!localExt.restoTematico){
+    ativarResultadoIA({
+      tema:montarTemaFiltros(localExt.filtros),
+      origem:'filtro',
+      sinonimos:[],
+      excluir:parsed.excluir,
+      filtros:localExt.filtros
+    });
+    return;
   }
-  if(frase.length>160){
+
+  if(!forcarHaiku){
+    var alvoDic=localExt.temFiltros?localExt.restoTematico:frase;
+    var local=buscarNoDicionarioLocal(alvoDic);
+    if(local){
+      local.excluir=listaUnica((local.excluir||[]).concat(parsed.excluir||[]));
+      local.filtros=localExt.filtros;
+      ativarResultadoIA(local);
+      return;
+    }
+  }
+
+  var consultaEnvio=localExt.temFiltros?(localExt.restoTematico||frase):frase;
+  if(consultaEnvio.length>160){
     estadoIA.erro='Use uma frase mais curta (até 160 caracteres) para consultar a IA.';
     renderizarBarraIA();
     return;
   }
-  chamarEdgeFunctionIA(frase);
+  chamarEdgeFunctionIA(consultaEnvio,localExt.filtros,parsed.excluir);
 }
 
 /* ---------- Filtro Universal (Diretoria + Município + Mesorregião + Busca) ---------- */
@@ -1229,11 +1653,15 @@ function atualizarPaginacaoSec(s,temFiltro){
 function filtrar(){
   var termos=inp?norm(inp.value).split(/\s+/).filter(Boolean):[];
   if(estadoIA.ativa)calcularPontuacaoIA();
-  var temTxt=Boolean(estadoIA.ativa||termos.length>0),temDir=(qtdDirs()>0&&qtdDirs()<4),temFiltro=Boolean(temDir||munAtivo||(mesoAtiva>=0)||temTxt);
+  var temMultiMun=Boolean(estadoIA.ativa&&estadoIA.municipios&&estadoIA.municipios.length>0);
+  var temTxt=Boolean((estadoIA.ativa&&(estadoIA.sinonimos.length||estadoIA.excluir.length))||(!estadoIA.ativa&&termos.length>0));
+  var temDir=(qtdDirs()>0&&qtdDirs()<4);
+  var temAno=(anosAtivos.length>0);
+  var temFiltro=Boolean(temDir||munAtivo||temMultiMun||(mesoAtiva>=0)||temAno||temTxt);
   var vis=0,somaVis=0,somaApv=0,munSet={},progVis=0,contagemPorSec={},valorPorSec={};
 
   cards.forEach(function(li){
-    var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&textoCardOk(li,termos);
+    var ok=dirOk(li._d)&&munCardOk(li)&&(mesoAtiva<0||li._mi===mesoAtiva)&&anoOk(li._ano)&&textoCardOk(li,termos);
     li.classList.toggle('oculto',!ok);
     atualizarSeloCardIA(li);
     if(ok){vis++;somaVis+=li._vc;somaApv+=li._va;if(li._mun)munSet[li._mun]=1;}
@@ -1255,7 +1683,7 @@ function filtrar(){
       else if(s.id==='s17'){vl.textContent='Acordo de Cooperação Técnica';s.classList.remove('sec-soval');}
       else{vl.textContent='';s.classList.add('sec-soval');}
     }
-    if((temTxt||munAtivo||mesoAtiva>=0)&&n>0&&n<=30)s.open=true;
+    if((temTxt||munAtivo||temMultiMun||mesoAtiva>=0||temAno)&&n>0&&n<=30)s.open=true;
     atualizarPaginacaoSec(s,temFiltro);
   });
 
@@ -1269,7 +1697,7 @@ function filtrar(){
     }
   });
 
-  muns.forEach(function(m){m.classList.toggle('on',Boolean(munAtivo&&norm(m.getAttribute('data-mun'))===munAtivo));});
+  muns.forEach(function(m){var nm=norm(m.getAttribute('data-mun'));m.classList.toggle('on',Boolean((munAtivo&&nm===munAtivo)||(temMultiMun&&estadoIA.municipios.indexOf(nm)>-1)));});
   dirs.concat(fsDirs).forEach(function(x){var d=x.getAttribute('data-dir');if(!d){x.classList.toggle('on',qtdDirs()===0);}else{x.classList.toggle('on',Boolean(dirsAtivas[d]));}});
   legDirs.forEach(function(x){var d=x.getAttribute('data-dir');x.classList.toggle('on',Boolean(dirsAtivas[d]));x.classList.toggle('off',temDir&&!dirsAtivas[d]);});
 
@@ -1279,21 +1707,27 @@ function filtrar(){
   }
   if(munTag){
     if(munAtivo){munTag.style.display='inline-flex';munTag.textContent='Município: '+munLabel+' ✕';}
+    else if(temMultiMun){munTag.style.display='inline-flex';munTag.textContent='Municípios: '+estadoIA.municipiosLabels.join(', ')+' ✕';}
     else munTag.style.display='none';
   }
   if(mesoTag){
     if(mesoAtiva>=0&&MG_MESOS[mesoAtiva]){mesoTag.style.display='inline-flex';mesoTag.textContent='Região: '+MG_MESOS[mesoAtiva].n+' ✕';}
     else mesoTag.style.display='none';
   }
+  if(anoTag){
+    if(temAno){anoTag.style.display='inline-flex';anoTag.textContent='Ano: '+anosAtivos.join(', ')+' ✕';}
+    else anoTag.style.display='none';
+  }
 
   /* atualiza indicadores geográficos do cabeçalho */
   if(gMun){
     if(munAtivo)gMun.textContent=munLabel;
+    else if(temMultiMun)gMun.textContent=estadoIA.municipiosLabels.join(', ');
     else{
       var keysM=Object.keys(munSet),nM=temFiltro?keysM.length:baseMun;
       gMun.textContent=(nM===0)?'Nenhum':(nM===1?(munLabelMap[keysM[0]]||keysM[0]||'1 município'):('Todos ('+nM+')'));
     }
-    if(gMun.parentElement)gMun.parentElement.classList.toggle('on',Boolean(munAtivo));
+    if(gMun.parentElement)gMun.parentElement.classList.toggle('on',Boolean(munAtivo||temMultiMun));
   }
   if(gMeso){
     if(mesoAtiva>=0&&MG_MESOS[mesoAtiva])gMeso.textContent=MG_MESOS[mesoAtiva].n;
@@ -1302,7 +1736,7 @@ function filtrar(){
     if(gMeso.parentElement)gMeso.parentElement.classList.toggle('on',mesoAtiva>=0);
   }
 
-  root.classList.toggle('filtrando-txt',temTxt);
+  root.classList.toggle('filtrando-txt',temTxt||Boolean(estadoIA.ativa));
   root.classList.toggle('tem-filtro',temFiltro);
   if(estadoIA.ativa||(ordSel&&ordSel.value!=='padrao'))ordenar();
   if(cnt)cnt.textContent=temFiltro?(vis.toLocaleString('pt-BR')+' / '+cards.length.toLocaleString('pt-BR')):cards.length.toLocaleString('pt-BR');
@@ -1521,9 +1955,11 @@ function copiarWord(){
   var filtros=[];
   if(qtdDirs()>0&&qtdDirs()<4)filtros.push('Diretoria(s): '+Object.keys(dirsAtivas).join(', '));
   if(munAtivo)filtros.push('Município: '+munLabel);
+  else if(estadoIA.ativa&&estadoIA.municipiosLabels&&estadoIA.municipiosLabels.length)filtros.push('Município(s): '+estadoIA.municipiosLabels.join(', '));
   if(mesoAtiva>=0&&MG_MESOS[mesoAtiva])filtros.push('Mesorregião: '+MG_MESOS[mesoAtiva].n);
+  if(anosAtivos.length)filtros.push('Ano(s): '+anosAtivos.join(', '));
   if(inp&&inp.value.trim())filtros.push('Busca: '+inp.value.trim());
-  if(estadoIA.ativa)filtros.push('Busca Inteligente ('+(estadoIA.tema||'IA')+'): '+estadoIA.sinonimos.join(', ')+(estadoIA.excluir.length?' [Sem: '+estadoIA.excluir.join(', ')+']':''));
+  if(estadoIA.ativa&&(estadoIA.sinonimos.length||estadoIA.excluir.length))filtros.push('Busca Inteligente ('+(estadoIA.tema||'IA')+')'+(estadoIA.sinonimos.length?': '+estadoIA.sinonimos.join(', '):'')+(estadoIA.excluir.length?' [Sem: '+estadoIA.excluir.join(', ')+']':''));
 
   var corpoHtml='';
   var blocosPlain=[];
@@ -1625,6 +2061,8 @@ root.addEventListener('click',function(e){
         dirsAtivas={};
       }
     }
+    iaFiltrosAplicados.dirs=false;
+    if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);
     filtrar();return;
   }
   var mb=e.target.closest('[data-mun]');
@@ -1640,6 +2078,9 @@ root.addEventListener('click',function(e){
         qa('.vm').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-vm')==='mun');});
       }
     }
+    iaFiltrosAplicados.mun=false;
+    estadoIA.municipios=[];estadoIA.municipiosLabels=[];
+    if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);
     filtrar();return;
   }
   var vmBtn=e.target.closest('.vm-btn');
@@ -1675,10 +2116,11 @@ root.addEventListener('click',function(e){
   else if(a==='texto'){var nw=copiarWord();toast(nw>=0?'Relatório formal copiado ('+nw+' projetos). Cole no Word com Ctrl+V':'Não foi possível copiar');}
   else if(a==='excel'){var ne=copiarExcel();toast(ne>=0?ne+' registro(s) copiados para colar no Excel':'Não foi possível copiar');}
   else if(a==='limpar'){if(inp)inp.value='';desativarIA(true);filtrar();}
-  else if(a==='limpar-dir'){dirsAtivas={};filtrar();}
-  else if(a==='limpar-mun'){munAtivo='';munLabel='';filtrar();}
-  else if(a==='limpar-meso'){mesoAtiva=-1;filtrar();}
-  else if(a==='limpar-tudo'){dirsAtivas={};munAtivo='';munLabel='';mesoAtiva=-1;if(inp)inp.value='';desativarIA(true);filtrar();}
+  else if(a==='limpar-dir'){dirsAtivas={};iaFiltrosAplicados.dirs=false;if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);filtrar();}
+  else if(a==='limpar-mun'){munAtivo='';munLabel='';iaFiltrosAplicados.mun=false;estadoIA.municipios=[];estadoIA.municipiosLabels=[];if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);filtrar();}
+  else if(a==='limpar-meso'){mesoAtiva=-1;iaFiltrosAplicados.meso=false;if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);filtrar();}
+  else if(a==='limpar-ano'){anosAtivos=[];iaFiltrosAplicados.anos=false;if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);filtrar();}
+  else if(a==='limpar-tudo'){dirsAtivas={};munAtivo='';munLabel='';mesoAtiva=-1;anosAtivos=[];iaFiltrosAplicados={mun:false,meso:false,dirs:false,anos:false};if(inp)inp.value='';desativarIA(true);filtrar();}
   else if(a==='busca-ia')executarBuscaInteligente(false);
   else if(a==='ia-forcar')executarBuscaInteligente(true);
   else if(a==='ia-limpar'){if(inp)inp.value='';desativarIA(false);}
@@ -1978,7 +2420,8 @@ function iniciar3D(){
 
     var aggMun={};
     cards.forEach(function(li){
-      var okBase=dirOk(li._d)&&textoCardOk(li,termos);
+      var okMultiMun=!(estadoIA.ativa&&estadoIA.municipios&&estadoIA.municipios.length)||estadoIA.municipios.indexOf(li._mun)>-1;
+      var okBase=dirOk(li._d)&&anoOk(li._ano)&&okMultiMun&&textoCardOk(li,termos);
       if(!okBase)return;
       var k=ALIAS_MUN[li._mun]||li._mun;
       var info=MG_MUNS[k];
@@ -1996,7 +2439,8 @@ function iniciar3D(){
 
     var munsPorMeso={};
     cards.forEach(function(li){
-      var okBase=dirOk(li._d)&&textoCardOk(li,termos);
+      var okMultiMun=!(estadoIA.ativa&&estadoIA.municipios&&estadoIA.municipios.length)||estadoIA.municipios.indexOf(li._mun)>-1;
+      var okBase=dirOk(li._d)&&anoOk(li._ano)&&okMultiMun&&textoCardOk(li,termos);
       if(!okBase)return;
       var k=ALIAS_MUN[li._mun]||li._mun,info=MG_MUNS[k];
       if(info){munsPorMeso[info[2]]=munsPorMeso[info[2]]||{};munsPorMeso[info[2]][k]=1;}
@@ -2188,7 +2632,7 @@ function iniciar3D(){
     var termos=inp?norm(inp.value).split(/\s+/).filter(Boolean):[];
 
     cards.forEach(function(li){
-      var ok=dirOk(li._d)&&(!munAtivo||li._mun===munAtivo)&&(mesoAtiva<0||li._mi===mesoAtiva)&&textoCardOk(li,termos);
+      var ok=dirOk(li._d)&&munCardOk(li)&&(mesoAtiva<0||li._mi===mesoAtiva)&&anoOk(li._ano)&&textoCardOk(li,termos);
       if(ok){
         totGeralVis++;
         var s=li.closest('.sec');
@@ -2410,14 +2854,21 @@ function iniciar3D(){
         if(dirsAtivas[u.d])delete dirsAtivas[u.d];
         else dirsAtivas[u.d]=true;
         if(qtdDirs()===4)dirsAtivas={};
+        iaFiltrosAplicados.dirs=false;
+        if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);
         filtrar();
       }
       else if(u.tipo==='mun'){
         if(munAtivo===u.e.mun){munAtivo='';munLabel='';}
         else{munAtivo=u.e.mun;munLabel=u.e.raw;}
+        iaFiltrosAplicados.mun=false;
+        estadoIA.municipios=[];estadoIA.municipiosLabels=[];
+        if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);
         filtrar();
       }else if(u.tipo==='meso'||u.tipo==='meso-bar'){
         mesoAtiva=(mesoAtiva===u.idx)?-1:u.idx;
+        iaFiltrosAplicados.meso=false;
+        if(estadoIA.ativa&&!estadoIA.sinonimos.length&&!temFiltrosIAAtivos())desativarIA(true);
         filtrar();
       }
     }
@@ -2705,6 +3156,7 @@ RETURN
                 "<button type='button' id='rp-dirtag' class='ftag' data-act='limpar-dir' title='Remover filtro de diretoria'></button>" &
                 "<button type='button' id='rp-mesotag' class='ftag' data-act='limpar-meso' title='Remover filtro regional'></button>" &
                 "<button type='button' id='rp-muntag' class='ftag' data-act='limpar-mun' title='Remover filtro de município'></button>" &
+                "<button type='button' id='rp-anotag' class='ftag' data-act='limpar-ano' title='Remover filtro de ano'></button>" &
                 "<button type='button' class='sub-clear' data-act='limpar-tudo' title='Remover todos os filtros aplicados'>✕ Limpar filtros</button>" &
             "</div>" &
             "<div id='rp-cnt' class='cnt'></div>" &
